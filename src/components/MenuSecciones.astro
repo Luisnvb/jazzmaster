@@ -4,6 +4,9 @@
 // (las favoritas primero, lib/paginas-favoritas.ts); la de una sola página es un
 // enlace directo. Rutina y Herramientas pueden llevar debajo contenido (slots "rutina" y
 // "herramientas": en la portada, el botón del Registro de práctica y los favoritos de Apuntes).
+// Solo puede haber un desplegable abierto a la vez (salvo en la portada en pantalla grande,
+// que los abre todos). Lo abierto no se guarda: `data-inicial` es el estado de partida, al
+// que vuelve el menú de la cabecera al cerrarse (layouts/Base.astro).
 import { ruta } from '../lib/rutas.ts';
 import { secciones, type Pagina, type Seccion } from '../lib/secciones.ts';
 import { conPrefijo, type Idioma } from '../i18n/idiomas.ts';
@@ -49,7 +52,7 @@ const T = INTERFAZ[idioma];
         </li>
       ) : (
         <li class="seccion">
-          <details open={s === abierta}>
+          <details open={s === abierta} data-inicial={String(s === abierta)}>
             <summary class="nombre">{s.nombre}</summary>
             <ul class="paginas" data-lista-paginas>
               {s.partes.map((p) => (
@@ -69,6 +72,24 @@ const T = INTERFAZ[idioma];
     )
   }
 </ul>
+
+<script>
+  // Un solo desplegable abierto en cada menú: al abrir uno se cierran los demás. En la
+  // portada en pantalla grande (columnas) están todos abiertos y no se toca nada.
+  const columnasAbiertas = matchMedia('(min-width: 60rem)');
+  for (const menu of document.querySelectorAll<HTMLElement>('.menu-secciones')) {
+    // «toggle» no burbujea: se escucha en la fase de captura.
+    menu.addEventListener(
+      'toggle',
+      (e) => {
+        const abierto = e.target as HTMLDetailsElement;
+        if (!abierto.open || (menu.classList.contains('columnas') && columnasAbiertas.matches)) return;
+        for (const d of menu.querySelectorAll('details')) if (d !== abierto) d.open = false;
+      },
+      true,
+    );
+  }
+</script>
 
 <style>
   .menu-secciones,

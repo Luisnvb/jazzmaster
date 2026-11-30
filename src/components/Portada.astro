@@ -186,6 +186,8 @@ const datos = JSON.stringify(citas).replace(/</g, '\\u003c');
     if (!e.persisted) return;
     pintarFavoritos();
     pintarRegistro();
+    // Al volver con «atrás», las secciones como al entrar (lo abierto no se guarda).
+    ajustar();
   });
 
   // Pantalla grande: todas las secciones abiertas y sin plegar; en el móvil, plegadas.

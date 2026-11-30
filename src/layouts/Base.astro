@@ -225,6 +225,9 @@ const TS = INTERFAZ[otro];
     guitarra.setAttribute('aria-expanded', String(abrir));
     menu.hidden = !abrir;
     document.body.classList.toggle('menu-abierto', abrir);
+    // Lo que se abrió en el menú no se guarda: al cerrarlo, cada desplegable vuelve a como
+    // empezó (abierta solo la sección de la página actual).
+    if (!abrir) for (const d of menu.querySelectorAll<HTMLDetailsElement>('details')) d.open = d.dataset.inicial === 'true';
   };
   guitarra.addEventListener('click', () => abrirMenu(guitarra.getAttribute('aria-expanded') !== 'true'));
   document.addEventListener('keydown', (e) => {
