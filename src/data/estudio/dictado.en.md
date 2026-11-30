@@ -11,7 +11,7 @@ It is the most direct way to join ear and hand: there is no time to think of not
 3. **🎸 Your turn**: the backing carries on alone and you play the phrase. The lit beat tells you where you are.
 4. The next round brings a new phrase, over the next bar of the context.
 
-With **Each phrase: twice or three times**, the same phrase repeats before changing: the first time you look for it and the second you confirm it. **↺ Hear the phrase** plays it once with no response bar, so you can hear it calmly; **↻ Another phrase** changes it, and in a context of several bars **⏭ Next chord** moves on to the next bar without waiting for the round to end.
+With **Each phrase: twice or three times**, the same phrase repeats before changing: the first time you look for it and the second you confirm it. **↺ Hear the phrase** plays it once with no response bar, so you can hear it calmly; **↻ Another phrase** changes it, and in a context of several bars **⏮ Previous chord** and **⏭ Next chord** move to the bar before or after without waiting for the round to end.
 
 Every phrase fits in the chosen **position** (index finger on that fret, from one fret below to four above), so you never have to jump around the neck to play them.
 
