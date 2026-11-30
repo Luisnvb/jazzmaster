@@ -69,12 +69,28 @@ export const PARES_TRIADAS = textos(
       jonico: { escala: 'Ionian without the 4', nota: 'V and VIm of the key: the 6/9 and maj9 sound, without the 4 that clashes with the 3.' },
       dorico: { escala: 'Dorian without the 9', nota: 'bIII and IV major: with the major 6, the Dorian colour. Over the IIm7 of a ii–V they are the IV and V of the key.' },
       eolio: { escala: 'Aeolian without the 5', nota: 'bVI and bVII major: a darker minor, with the b6. Works on the VIm or the Im of a minor key.' },
+      'menor-melodica': {
+        escala: 'Melodic minor without the 9',
+        nota: 'bIII augmented and IV major: the augmented one is the rootless chord (b3 5 7) and the IV brings the 11 and the 13. The dark, tense colour of melodic minor.',
+      },
+      'menor-sexta': {
+        escala: 'Melodic minor without the 7',
+        nota: 'Im and IIm: the chord and, a whole step above, its tensions 9, 11 and 13. The m6/9 sound of the minor tonic (the Im of the ii–V–i).',
+      },
       mixolidio: { escala: 'Mixolydian without the 4', nota: 'Vm and VIm: the 9 and 13 tensions of the dominant without the 4 (avoid note).' },
+      sus: {
+        escala: 'Mixolydian without the 3',
+        nota: 'IV major and Vm: without the 3 everything floats, with the 4, the b7, the 9 and the 13. The sound of Maiden Voyage, and of a ii–V on a single chord (Gm/C).',
+      },
       'lidio-dominante': {
         escala: 'Lydian dominant without the 7',
         nota: 'I and II major: the chord and, a whole step above, its tensions. For dominants that do not resolve (IV7, bVII7, tritone substitutes).',
       },
       alterado: { escala: 'Altered', nota: 'bV and bVI major (in C7: Gb and Ab). Every altered tension; the b7 and the root hold the chord together.' },
+      'frigio-dominante': {
+        escala: 'Phrygian dominant without the root',
+        nota: 'bII major and III diminished: the diminished one is the rootless chord (3 5 b7) and the bII brings the b9 and the b13. It is the V7 of harmonic minor: in C7, Db and E°, the bVI and VII° of F minor.',
+      },
       disminuido: { escala: 'Half-whole', nota: 'I and #IV major, a tritone apart: the two major triads of the diminished scale that share no notes.' },
       'tonos-enteros': { escala: 'Whole tone', nota: 'Two augmented triads a whole step apart: together they are the complete whole-tone scale.' },
       locrio: { escala: 'Locrian #2 without the 2', nota: 'bIIIm and IVm: the half-diminished of the minor ii–V, with the 11 and the b13.' },

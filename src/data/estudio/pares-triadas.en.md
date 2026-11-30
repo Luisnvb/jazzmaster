@@ -11,9 +11,14 @@ The most used are **two major triads a whole step apart** (bVI and bVII, IV and 
 | Cmaj7#11 | D · Em | 9 #11 13 · 3 5 7 | Lydian |
 | Cmaj7 | G · Am | 5 7 9 · 13 1 3 | Ionian without the 4 |
 | Cm7 | Eb · F | b3 5 b7 · 11 13 1 | Dorian without the 9 |
+| Cm7 | Ab · Bb | b13 1 b3 · b7 9 11 | Aeolian without the 5 |
+| CmMaj7 | Eb+ · F | b3 5 7 · 11 13 1 | Melodic minor without the 9 |
+| Cm6 | Cm · Dm | 1 b3 5 · 9 11 13 | Melodic minor without the 7 |
 | C7 | Gm · Am | 5 b7 9 · 13 1 3 | Mixolydian without the 4 |
+| C7sus4 | F · Gm | 11 13 1 · 5 b7 9 | Mixolydian without the 3 |
 | C7#11 | C · D | 1 3 5 · 9 #11 13 | Lydian dominant |
 | C7alt | Gb · Ab | b5 b7 b9 · b13 1 #9 | Altered |
+| C7b9b13 | Db · E° | b9 11 b13 · 3 5 b7 | Phrygian dominant without the root |
 | C7b9 | C · F# | 1 3 5 · #11 b7 b9 | Half-whole |
 | C7#5 | C+ · D+ | 1 3 #5 · 9 #11 b7 | Whole tone |
 | Cm7b5 | Ebm · Fm | b3 b5 b7 · 11 b13 1 | Locrian #2 |
