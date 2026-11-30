@@ -105,6 +105,16 @@ export function conectarTempo(): () => number {
     mostrar();
     guardar(clave, control.value);
   });
+  // Botones − y + (components/Tempo.astro): de 1 en 1, dentro de los límites. Avisan con
+  // «input» como el deslizador, para que lo oigan también los que escuchan el tempo.
+  for (const boton of document.querySelectorAll<HTMLButtonElement>('[data-tempo-paso]')) {
+    boton.addEventListener('click', () => {
+      const nuevo = Math.min(Number(control.max), Math.max(Number(control.min), Number(control.value) + Number(boton.dataset.tempoPaso)));
+      if (String(nuevo) === control.value) return;
+      control.value = String(nuevo);
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
   return () => Number(control.value);
 }
 
