@@ -168,6 +168,17 @@ code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-siz
 }
 .botones-audio button:hover,
 .boton:hover:not(:disabled) { border-color: var(--acento); color: var(--acento); }
+/* El primero de cada fila de audio es el de tocar: destaca con el acento, sin rellenar
+   (relleno queda para el que está sonando). */
+.botones-audio > button:first-child:not([data-detener]):not(.eliminar):not(.sonando) {
+  color: var(--acento);
+  background: var(--acento-suave); /* COLOR: botón de tocar */
+  border: 2px solid var(--acento);
+}
+.botones-audio > button:first-child:not([data-detener]):not(.eliminar):not(.sonando):hover {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
 .botones-audio button.sonando,
 .boton.principal,
 .boton[aria-pressed='true'] {
