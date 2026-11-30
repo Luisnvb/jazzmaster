@@ -33,10 +33,13 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
 
 <div class="barra-ficha" data-barra></div>
 <div class="controles-audio" data-controles-audio hidden>
-  <label class="control">Tempo
-    <input type="range" min="40" max="320" step="1" data-tempo-ficha />
+  <div class="control">
+    <label for="tempo-ficha">Tempo</label>
+    <button type="button" class="paso-tempo" data-tempo-ficha-paso="-1" aria-label="Bajar el tempo" title="Bajar el tempo">−</button>
+    <input id="tempo-ficha" type="range" min="40" max="320" step="1" data-tempo-ficha />
+    <button type="button" class="paso-tempo" data-tempo-ficha-paso="1" aria-label="Subir el tempo" title="Subir el tempo">+</button>
     <span class="valor-tempo"><strong data-tempo-ficha-valor></strong> BPM</span>
-  </label>
+  </div>
   <button type="button" class="boton" data-tempo-original hidden title="Volver al tempo de la ficha">↺ Original</button>
   <label class="casilla"><input type="checkbox" data-metronomo /> Metrónomo</label>
   <button type="button" class="boton" data-bucle aria-pressed="false" title="Al acabar, vuelve a empezar">⟲ Bucle</button>
@@ -166,6 +169,7 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
     }
     div.controles-audio .control:has(input[type='range']) {
       flex: 1 1 100%;
+      min-width: 0;
     }
     div.controles-audio input[type='range'] {
       flex: 1 1 auto;
@@ -200,7 +204,36 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
     width: 14rem;
     accent-color: var(--acento);
   }
+  /* − y + del tempo, como los de components/Tempo.astro. */
+  .controles-audio .control:has(input[type='range']) {
+    gap: 0.35rem;
+  }
+  .controles-audio .control:has(input[type='range']) label {
+    margin-right: 0.25rem;
+  }
+  .paso-tempo {
+    flex: 0 0 auto;
+    width: 1.9rem;
+    height: 1.9rem;
+    padding: 0;
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--texto);
+    background: transparent;
+    border: 1px solid var(--borde);
+    border-radius: 50%;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .paso-tempo:hover {
+    border-color: var(--acento);
+    color: var(--acento);
+  }
   .valor-tempo {
+    margin-left: 0.25rem;
+    white-space: nowrap;
     min-width: 6.5ch;
     text-align: right;
   }

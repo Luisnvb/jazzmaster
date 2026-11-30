@@ -115,6 +115,15 @@ export function iniciarFicha() {
     tempoElegido = Number(controlTempo.value);
     mostrarTempo();
   });
+  // − y +: de 1 en 1, dentro de los límites del deslizador.
+  for (const boton of document.querySelectorAll<HTMLButtonElement>('[data-tempo-ficha-paso]')) {
+    boton.addEventListener('click', () => {
+      const nuevo = Math.min(Number(controlTempo.max), Math.max(Number(controlTempo.min), tempoActual() + Number(boton.dataset.tempoFichaPaso)));
+      if (nuevo === tempoActual()) return;
+      tempoElegido = nuevo;
+      mostrarTempo();
+    });
+  }
   botonTempoOriginal.addEventListener('click', () => {
     tempoElegido = null;
     mostrarTempo();
