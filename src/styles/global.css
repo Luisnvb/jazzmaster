@@ -21,6 +21,7 @@
   --acento: #3f7a85; /* COLOR: acento (verde azulado): botones activos, tónica de los diagramas, enlaces, subrayados y deslizadores */
   --acento-suave: color-mix(in srgb, var(--acento) 16%, transparent); /* COLOR: acento muy claro (acorde que suena, selección) */
   --sobre-acento: #ffffff; /* COLOR: texto encima del color de acento */
+  --crema: #f4e7c6; /* COLOR: crema de la guitarra del logo: fondo de los botones de tocar */
   --borde: #dcdcd8; /* COLOR: bordes de tarjetas, botones y campos, y líneas separadoras */
   --bien: #00875a; /* COLOR: aciertos del entrenador de oído */
   --mal: #d6002f; /* COLOR: errores, botones de borrar */
@@ -168,16 +169,16 @@ code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-siz
 }
 .botones-audio button:hover,
 .boton:hover:not(:disabled) { border-color: var(--acento); color: var(--acento); }
-/* El primero de cada fila de audio es el de tocar: destaca con el acento, sin rellenar
-   (relleno queda para el que está sonando). */
+/* El primero de cada fila de audio es el de tocar: fondo crema (el de la guitarra) y borde
+   de acento; relleno de acento solo mientras suena. */
 .botones-audio > button:first-child:not([data-detener]):not(.eliminar):not(.sonando) {
-  color: var(--acento);
-  background: var(--acento-suave); /* COLOR: botón de tocar */
+  color: var(--texto);
+  background: var(--crema);
   border: 2px solid var(--acento);
 }
 .botones-audio > button:first-child:not([data-detener]):not(.eliminar):not(.sonando):hover {
-  background: var(--acento);
-  color: var(--sobre-acento);
+  color: var(--texto);
+  background: color-mix(in srgb, var(--crema) 88%, var(--texto)); /* COLOR: crema algo más oscuro al pasar el ratón */
 }
 .botones-audio button.sonando,
 .boton.principal,
