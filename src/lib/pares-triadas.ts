@@ -1,8 +1,10 @@
 // Pares de tríadas: dos tríadas sin notas comunes que juntas dan una escala de
 // seis notas (hexátona). Cada par se usa sobre un tipo de acorde; los grados van
-// referidos a la raíz de ese acorde. Funciones puras, sin DOM.
+// referidos a la raíz de ese acorde. Además del catálogo (PARES), el «par libre»:
+// dos tríadas cualesquiera y los acordes y escalas en los que caben (encajesPar).
+// Funciones puras, sin DOM.
 import { notasFormula, ordenadas, type NotaMastil, type Zona } from './arpegios.ts';
-import { formatNota, notaDeGrado, semitonosGrado } from './teoria.ts';
+import { formatNota, notaDeGrado, parseNota, pitchClass, semitonosGrado } from './teoria.ts';
 
 export interface Triada {
   /** Grado de la raíz de la tríada sobre el acorde ('2', 'b6'…). */
@@ -174,4 +176,110 @@ export function lineaPar(notas: readonly NotaPar[], z: Zona, figura: Figura = 's
   // De vuelta, los mismos grupos en orden inverso y cada uno al revés.
   const baja = sube.slice(0, -1).reverse().map((g) => [...g].reverse());
   return [...sube, ...baja].flat();
+}
+
+// --- Par libre ---------------------------------------------------------------------
+
+export type TipoTriada = Triada['tipo'];
+
+/** Raíces posibles, con la ortografía del selector de tónica. */
+export const RAICES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+
+/** Clases de altura (0–11) de una tríada. */
+export const alturasTriada = (raiz: string, tipo: TipoTriada): number[] =>
+  FORMULA_TRIADA[tipo].map((g) => mod(pitchClass(parseNota(raiz)) + semitonosGrado(g)));
+
+/** Notas que comparten dos tríadas (si hay alguna, no es un par de seis notas). */
+export function notasComunes(raizA: string, tipoA: TipoTriada, raizB: string, tipoB: TipoTriada): string[] {
+  const b = new Set(alturasTriada(raizB, tipoB));
+  return FORMULA_TRIADA[tipoA].filter((_, i) => b.has(alturasTriada(raizA, tipoA)[i])).map((g) => formatNota(notaDeGrado(raizA, g)));
+}
+
+/** Escala del diccionario en la que buscar (nombre ya en el idioma de la página). */
+export interface EscalaPar {
+  id: string;
+  nombre: string;
+  /** Sufijo del acorde de su grupo ('maj7', 'm7', '7alt'…). */
+  simbolo: string;
+  formula: string[];
+}
+
+/** Un acorde (raíz y escala) sobre el que caben las seis notas del par. */
+export interface EncajePar {
+  raiz: string;
+  escala: EscalaPar;
+  /** Las dos tríadas, con sus grados sobre la raíz del acorde. */
+  a: Triada;
+  b: Triada;
+  /** Notas de la escala que no están en el par (grados), las que la completan. */
+  faltan: string[];
+}
+
+/** Grados de escala en el nombre de tensión que se usa sobre un acorde (2 → 9, #4 → #11…). */
+const TENSION: Record<string, string> = { b2: 'b9', '2': '9', '#2': '#9', '4': '11', '#4': '#11', b6: 'b13', '6': '13' };
+const comoTension = (g: string) => TENSION[g] ?? g;
+
+/**
+ * Acordes en los que cabe el par: cada escala del diccionario sobre cada raíz que
+ * contiene las seis notas. Las escalas con la misma fórmula se cuentan una vez (la
+ * primera de la lista). Si las tríadas comparten notas, ninguno.
+ */
+export function encajesPar(
+  raizA: string,
+  tipoA: TipoTriada,
+  raizB: string,
+  tipoB: TipoTriada,
+  escalas: readonly EscalaPar[],
+): EncajePar[] {
+  if (notasComunes(raizA, tipoA, raizB, tipoB).length) return [];
+  const pcA = alturasTriada(raizA, tipoA);
+  const pcB = alturasTriada(raizB, tipoB);
+  const vistas = new Set<string>();
+  const unicas = escalas.filter((e) => {
+    const clave = e.formula.join(' ');
+    if (vistas.has(clave)) return false;
+    vistas.add(clave);
+    return true;
+  });
+  const resultado: EncajePar[] = [];
+  for (const escala of unicas) {
+    for (const raiz of RAICES) {
+      const r = pitchClass(parseNota(raiz));
+      const gradoDe = new Map(escala.formula.map((g) => [mod(r + semitonosGrado(g)), g]));
+      if (![...pcA, ...pcB].every((x) => gradoDe.has(x))) continue;
+      const triada = (raizT: string, tipo: TipoTriada, pcs: number[]): Triada => ({
+        grado: gradoDe.get(mod(pitchClass(parseNota(raizT))))!,
+        tipo,
+        notas: pcs.map((x) => comoTension(gradoDe.get(x)!)) as [string, string, string],
+      });
+      const usadas = new Set([...pcA, ...pcB]);
+      resultado.push({
+        raiz,
+        escala,
+        a: triada(raizA, tipoA, pcA),
+        b: triada(raizB, tipoB, pcB),
+        faltan: escala.formula.filter((g) => !usadas.has(mod(r + semitonosGrado(g)))).map(comoTension),
+      });
+    }
+  }
+  return resultado;
+}
+
+/** Grados cromáticos sobre una raíz, para nombrar el par cuando no cabe en ninguna escala. */
+const CROMATICOS = ['1', 'b9', '9', '#9', '3', '11', '#11', '5', 'b13', '13', 'b7', '7'];
+const CROMATICOS_ESCALA = ['1', 'b2', '2', 'b3', '3', '4', '#4', '5', 'b6', '6', 'b7', '7'];
+
+/**
+ * El par como Par del catálogo sobre la raíz de un encaje (o, sin encaje, sobre la
+ * raíz de A con grados cromáticos), para pintarlo y tocarlo con notasPar y lineaPar.
+ */
+export function parLibre(raizA: string, tipoA: TipoTriada, raizB: string, tipoB: TipoTriada, encaje?: EncajePar): { raiz: string; par: Par } {
+  if (encaje) return { raiz: encaje.raiz, par: { id: 'libre', acorde: encaje.escala.simbolo, escala: encaje.escala.nombre, a: encaje.a, b: encaje.b, nota: '' } };
+  const r = pitchClass(parseNota(raizA));
+  const triada = (raizT: string, tipo: TipoTriada): Triada => ({
+    grado: CROMATICOS_ESCALA[mod(pitchClass(parseNota(raizT)) - r)],
+    tipo,
+    notas: alturasTriada(raizT, tipo).map((x) => CROMATICOS[mod(x - r)]) as [string, string, string],
+  });
+  return { raiz: raizA, par: { id: 'libre', acorde: '', escala: '', a: triada(raizA, tipoA), b: triada(raizB, tipoB), nota: '' } };
 }

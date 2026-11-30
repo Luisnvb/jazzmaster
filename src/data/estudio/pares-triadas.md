@@ -24,6 +24,8 @@ Las seis notas no cambian; lo que cambia es el bajo. **Eb y F** son el dórico d
 
 En el **dominante alterado** el par es especialmente útil: bV y bVI mayores (Gb y Ab en C7) dan todas las tensiones alteradas, y suenan como dos acordes mayores normales que cualquiera puede tocar sin pensar en «b9, #9, b13».
 
+Para buscarlo con cualquier par, elige **Par libre** en el ejemplo: la tríada A va sobre la tónica de arriba y la B, sobre la raíz que quieras, de cualquier tipo. Debajo salen todos los acordes del [Diccionario de escalas](../../escalas/) en los que caben las seis notas, con los grados de cada tríada y la nota que falta para completar la escala. C y D, por ejemplo, caben en los siete modos de G mayor y en los de G menor melódica (Cmaj7 lidio, D7 mixolidio, Am7 dórico, F#7alt…). Pulsa un acorde para ver el par en el mástil con sus grados, y la nota pedal para oírlo sobre él.
+
 ## Cómo practicarlo
 
 1. **Primero cada tríada.** En la posición del ejemplo, toca la tríada A (rellena) y luego la B (en blanco) por separado, diciendo los grados sobre el acorde.

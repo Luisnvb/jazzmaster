@@ -24,6 +24,8 @@ The six notes don't change; what changes is the bass. **Eb and F** are the Doria
 
 On the **altered dominant** the pair is especially useful: bV and bVI major (Gb and Ab in C7) give all the altered tensions, and they sound like two ordinary major chords that anyone can play without thinking "b9, #9, b13".
 
+To find this for any pair, choose **Free pair** in the example: triad A sits on the tonic above and B on any root you like, of any type. Below appear all the chords from the [Scale dictionary](../../escalas/) that contain the six notes, with the degrees of each triad and the note missing to complete the scale. C and D, for example, fit the seven modes of G major and those of G melodic minor (Cmaj7 Lydian, D7 Mixolydian, Am7 Dorian, F#7alt…). Tap a chord to see the pair on the neck with its degrees, and the pedal note to hear it over that chord.
+
 ## How to practise it
 
 1. **Each triad first.** In the example's position, play triad A (filled in) and then B (hollow) separately, saying the degrees over the chord.

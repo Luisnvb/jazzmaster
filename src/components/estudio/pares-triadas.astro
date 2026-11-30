@@ -1,6 +1,7 @@
 ---
 // Pares de tríadas (sección Estudio). El texto está en src/data/estudio/pares-triadas.md;
-// aquí va el mapa del mástil con las dos tríadas del par (lib/pares-triadas.ts). En inglés,
+// aquí va el mapa del mástil con las dos tríadas del par (lib/pares-triadas.ts): uno de los
+// pares elegidos o un «par libre» con los acordes del Diccionario de escalas en los que cabe. En inglés,
 // pares-triadas.en.md e i18n/estudio/pares-triadas.ts; lo usan pages/estudio/pares-triadas.astro
 // y pages/en/study/triad-pairs.astro.
 import Base from '../../layouts/Base.astro';
@@ -9,7 +10,9 @@ import Tempo from '../../components/Tempo.astro';
 import * as es from '../../data/estudio/pares-triadas.md';
 import * as en from '../../data/estudio/pares-triadas.en.md';
 import { INSTRUMENTOS } from '../../lib/audio.ts';
-import { PARES } from '../../lib/pares-triadas.ts';
+import { getCollection } from 'astro:content';
+import { PARES, RAICES, type EscalaPar } from '../../lib/pares-triadas.ts';
+import { porOrden } from '../../lib/orden.ts';
 import type { Idioma } from '../../i18n/idiomas.ts';
 import { INTERFAZ, nombreSonido } from '../../i18n/interfaz.ts';
 import { PARES_TRIADAS } from '../../i18n/estudio/pares-triadas.ts';
@@ -25,6 +28,16 @@ const ordinal = (c: number) => (idioma === 'en' ? `${c}${['', 'st', 'nd', 'rd'][
 const indice = getHeadings().filter((h) => h.depth === 2);
 const CUERDAS = [6, 5, 4, 3, 2, 1];
 const FIGURAS = ['sube', 'baja', 'alterna', 'escala'].map((v, i) => [v, T.figuras[i]]);
+const TIPOS = Object.entries(T.tipos);
+// Escalas del Diccionario para el par libre, con el sufijo del acorde de su grupo.
+const grupos = await getCollection('grupos');
+const escalas: EscalaPar[] = porOrden(await getCollection('escalas')).map(({ id, data }) => ({
+  id,
+  nombre: (idioma === 'en' && data.en?.nombre) || data.nombre,
+  simbolo: grupos.find((g) => g.id === data.grupo.id)!.data.simbolo,
+  formula: data.formula,
+}));
+const datosEscalas = JSON.stringify(escalas).replace(/</g, '\\u003c');
 import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
 ---
 
@@ -39,8 +52,25 @@ import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
   <section class="ejemplo" aria-label={T.mapa}>
     <div class="opciones">
       <label class="campo">{T.acorde}
-        <select data-par>{PARES.map((p) => <option value={p.id}>{p.acorde} · {T.pares[p.id]?.escala ?? p.escala}</option>)}</select>
+        <select data-par>
+          <optgroup label={T.catalogo}>
+            {PARES.map((p) => <option value={p.id}>{p.acorde} · {T.pares[p.id]?.escala ?? p.escala}</option>)}
+          </optgroup>
+          <optgroup label={T.explorar}>
+            <option value="libre">{T.parLibre}</option>
+          </optgroup>
+        </select>
       </label>
+      <!-- Par libre: A sobre la tónica de arriba; B, cualquier raíz. -->
+      <div class="par-libre" data-libre hidden>
+        <label class="campo" title={T.raizA}>A: <span data-raiz-a>C</span>
+          <select data-tipo-a aria-label={`A · ${T.tipo}`}>{TIPOS.map(([v, n]) => <option value={v}>{n}</option>)}</select>
+        </label>
+        <label class="campo">B:
+          <select data-raiz-b aria-label={`B · ${T.raiz}`}>{RAICES.map((r) => <option value={r}>{r}</option>)}</select>
+          <select data-tipo-b aria-label={`B · ${T.tipo}`}>{TIPOS.map(([v, n]) => <option value={v}>{n}</option>)}</select>
+        </label>
+      </div>
       <div class="grupo-botones" role="group" aria-label={T.zona}>
         <button type="button" class="boton" data-zona="todo" aria-pressed="false">{T.todo}</button>
         <button type="button" class="boton" data-zona="posicion" aria-pressed="false">{T.posicion}</button>
@@ -70,6 +100,7 @@ import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
       <button type="button" data-audio="bucle" aria-pressed="false" title={T.bucleAyuda}>{T.bucle}</button>
       <button type="button" data-detener>{I.detener}</button>
     </div>
+    <div class="encajes" data-encajes hidden></div>
   </section>
 
   <nav class="indice" aria-label={I.enEstaPagina}>
@@ -79,16 +110,32 @@ import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
   <article class="texto-estudio">
     <Content />
   </article>
+  <script type="application/json" id="datos-pares" set:html={datosEscalas} />
 
 </Base>
 
 <script>
-  import { idiomaValido } from '../../i18n/idiomas.ts';
+  import { formatear, idiomaValido } from '../../i18n/idiomas.ts';
   import { PARES_TRIADAS } from '../../i18n/estudio/pares-triadas.ts';
   import { esc, guardarJSON, leerJSON } from '../../lib/almacen.ts';
   import { eventosArpegio, mastilSVG, recorrido, type NotaMastil, type Zona, posicionValida } from '../../lib/arpegios.ts';
   import { conectarAudio, conectarInstrumento, conectarTempo, conectarTonica, mostrarZona } from '../../lib/cliente.ts';
-  import { PARES, letrasTriada, lineaPar, nombreTriada, notasPar, type Figura, type Triada } from '../../lib/pares-triadas.ts';
+  import {
+    PARES,
+    RAICES,
+    encajesPar,
+    letrasTriada,
+    lineaPar,
+    nombreTriada,
+    notasComunes,
+    notasPar,
+    parLibre,
+    type EncajePar,
+    type EscalaPar,
+    type Figura,
+    type TipoTriada,
+    type Triada,
+  } from '../../lib/pares-triadas.ts';
   import { parseNota, pitchClass } from '../../lib/teoria.ts';
 
   interface Opciones {
@@ -99,10 +146,13 @@ import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
     dosCuerdas: number;
     figura: Figura | 'escala';
     pedal: boolean;
+    /** Par libre: tipo de A (su raíz es la tónica), raíz y tipo de B, y el acorde elegido. */
+    libre: { tipoA: TipoTriada; raizB: string; tipoB: TipoTriada; encaje: string };
   }
   const idioma = idiomaValido(document.documentElement.lang);
   const T = PARES_TRIADAS[idioma];
   const CLAVE = 'estudio-pares:opciones';
+  const guardadas = leerJSON<Partial<Opciones>>(CLAVE) ?? {};
   const op: Opciones = {
     par: 'lidio',
     zona: 'posicion',
@@ -111,10 +161,17 @@ import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
     dosCuerdas: 4,
     figura: 'sube',
     pedal: false,
-    ...leerJSON<Partial<Opciones>>(CLAVE),
+    ...guardadas,
+    libre: { tipoA: '', raizB: 'D', tipoB: '', encaje: '', ...guardadas.libre },
   };
+  // Un dato guardado que ya no vale (o de otra versión) vuelve al de partida.
+  const TIPOS_TRIADA = Object.keys(T.tipos);
+  if (!TIPOS_TRIADA.includes(op.libre.tipoA)) op.libre.tipoA = '';
+  if (!TIPOS_TRIADA.includes(op.libre.tipoB)) op.libre.tipoB = '';
+  if (!(RAICES as readonly string[]).includes(op.libre.raizB)) op.libre.raizB = 'D';
+  const ESCALAS: EscalaPar[] = JSON.parse(document.getElementById('datos-pares')!.textContent!);
   op.desde = posicionValida(op.desde);
-  if (!PARES.some((p) => p.id === op.par)) op.par = PARES[0].id;
+  if (op.par !== 'libre' && !PARES.some((p) => p.id === op.par)) op.par = PARES[0].id;
   let tonica = 'C';
   const tempo = conectarTempo();
   const instrumento = conectarInstrumento('estudio-pares:sonido');
@@ -128,13 +185,38 @@ import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
     figura: $<HTMLSelectElement>('[data-figura]'),
   };
   const casillaPedal = $<HTMLInputElement>('[data-pedal]');
+  const libre = {
+    caja: $('[data-libre]'),
+    raizA: $('[data-raiz-a]'),
+    tipoA: $<HTMLSelectElement>('[data-tipo-a]'),
+    raizB: $<HTMLSelectElement>('[data-raiz-b]'),
+    tipoB: $<HTMLSelectElement>('[data-tipo-b]'),
+    encajes: $('[data-encajes]'),
+  };
+  libre.tipoA.value = op.libre.tipoA;
+  libre.raizB.value = op.libre.raizB;
+  libre.tipoB.value = op.libre.tipoB;
   for (const [k, sel] of Object.entries(selects)) sel.value = String(op[k as keyof typeof selects]);
   casillaPedal.checked = op.pedal;
   const caja = $('[data-mastil]');
   const titulo = $('[data-titulo]');
   const nota = $('[data-nota]');
 
-  const par = () => PARES.find((p) => p.id === op.par)!;
+  const esLibre = () => op.par === 'libre';
+  const claveEncaje = (e: EncajePar) => `${e.raiz} ${e.escala.id}`;
+  const encajes = () => encajesPar(tonica, op.libre.tipoA, op.libre.raizB, op.libre.tipoB, ESCALAS);
+  /**
+   * El acorde elegido del par libre; si el guardado ya no vale, el primero sobre la
+   * tónica (la raíz de A) o, si no hay, el primero de la lista. Ninguno si no cabe.
+   */
+  const encaje = () => {
+    const todos = encajes();
+    const sobreTonica = todos.find((e) => pitchClass(parseNota(e.raiz)) === pitchClass(parseNota(tonica)));
+    return todos.find((e) => claveEncaje(e) === op.libre.encaje) ?? sobreTonica ?? todos[0];
+  };
+  /** Raíz del acorde y par que se pintan y suenan: el del catálogo o el libre. */
+  const actual = () =>
+    esLibre() ? parLibre(tonica, op.libre.tipoA, op.libre.raizB, op.libre.tipoB, encaje()) : { raiz: tonica, par: PARES.find((p) => p.id === op.par)! };
   const zona = (): Zona =>
     op.zona === 'posicion'
       ? { tipo: 'posicion', desde: op.desde }
@@ -143,18 +225,63 @@ import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
         : op.zona === 'dos-cuerdas'
           ? { tipo: 'dos-cuerdas', cuerda: op.dosCuerdas }
           : { tipo: 'todo' };
-  const notas = () => notasPar(tonica, par());
+  const notas = () => {
+    const { raiz, par } = actual();
+    return notasPar(raiz, par);
+  };
 
   const triada = (letra: string, t: Triada) =>
     `<span class="triada">${letra}: <strong>${esc(nombreTriada(tonica, t))}</strong> (${esc(letrasTriada(tonica, t).join(' '))} · ${esc(t.notas.join(' '))})</span>`;
 
+  /** Tríada del par libre con el nombre elegido (C, Dm…) y sus grados sobre el acorde. */
+  const triadaLibre = (letra: string, raiz: string, t: Triada) =>
+    `<span class="triada">${letra}: <strong>${esc(raiz + t.tipo)}</strong> (${esc(letrasTriada(raiz, { ...t, grado: '1' }).join(' '))} · ${esc(t.notas.join(' '))})</span>`;
+
+  /** Tabla de acordes en los que cabe el par libre. */
+  function pintarEncajes(todos: EncajePar[], elegido: EncajePar | undefined) {
+    libre.encajes.hidden = todos.length === 0;
+    if (!todos.length) return (libre.encajes.innerHTML = '');
+    const filas = todos
+      .map((e) => {
+        const k = claveEncaje(e);
+        const falta = e.faltan.length ? e.faltan.join(' ') : T.completa;
+        const es = elegido !== undefined && k === claveEncaje(elegido);
+        return `<tr${es ? ' class="elegido"' : ''}>
+          <th scope="row"><button type="button" class="enlace-fila" data-encaje="${esc(k)}" aria-pressed="${es}">${esc(e.raiz + e.escala.simbolo)}</button> <span class="suave">${esc(e.escala.nombre)}</span></th>
+          <td>${esc(e.a.notas.join(' '))}</td><td>${esc(e.b.notas.join(' '))}</td><td class="suave">${esc(falta)}</td>
+        </tr>`;
+      })
+      .join('');
+    const n = todos.length;
+    libre.encajes.innerHTML = `<p class="encajes-titulo"><strong>${esc(n === 1 ? T.caben.uno : formatear(T.caben.varios, { n }))}</strong> <span class="suave">${esc(T.cabenAyuda)}</span></p>
+      <div class="tabla-encajes"><table>
+        <thead><tr><th scope="col">${esc(T.tablaAcorde)}</th><th scope="col">A</th><th scope="col">B</th><th scope="col">${esc(T.tablaFalta)}</th></tr></thead>
+        <tbody>${filas}</tbody>
+      </table></div>`;
+  }
+
   function pintar() {
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-zona]')) b.setAttribute('aria-pressed', String(b.dataset.zona === op.zona));
     for (const el of document.querySelectorAll<HTMLElement>('[data-solo]')) el.hidden = el.dataset.solo !== op.zona;
-    const p = par();
-    const texto = T.pares[p.id] ?? p;
-    titulo.innerHTML = `<strong>${esc(tonica)}${esc(p.acorde)}</strong> · ${esc(texto.escala)} ${triada('A', p.a)} ${triada('B', p.b)}`;
-    nota.textContent = texto.nota;
+    libre.caja.hidden = !esLibre();
+    if (esLibre()) {
+      libre.raizA.textContent = tonica;
+      const todos = encajes();
+      const e = encaje();
+      op.libre.encaje = e ? claveEncaje(e) : '';
+      const { par: p } = actual();
+      const comunes = notasComunes(tonica, op.libre.tipoA, op.libre.raizB, op.libre.tipoB);
+      const sobre = e ? ` · ${esc(formatear(T.sobre, { acorde: e.raiz + e.escala.simbolo }))} (${esc(e.escala.nombre)})` : '';
+      titulo.innerHTML = `<strong>${esc(tonica + op.libre.tipoA)} + ${esc(op.libre.raizB + op.libre.tipoB)}</strong>${sobre} ${triadaLibre('A', tonica, p.a)} ${triadaLibre('B', op.libre.raizB, p.b)}`;
+      nota.textContent = comunes.length ? formatear(T.comparten, { notas: comunes.join(', ') }) : e ? '' : T.sinEncaje;
+      pintarEncajes(todos, e);
+    } else {
+      libre.encajes.hidden = true;
+      const p = PARES.find((x) => x.id === op.par)!;
+      const texto = T.pares[p.id] ?? p;
+      titulo.innerHTML = `<strong>${esc(tonica)}${esc(p.acorde)}</strong> · ${esc(texto.escala)} ${triada('A', p.a)} ${triada('B', p.b)}`;
+      nota.textContent = texto.nota;
+    }
     caja.innerHTML = mastilSVG(notas(), zona(), [], undefined, idioma);
     mostrarZona(caja);
     guardarJSON(CLAVE, op);
@@ -167,11 +294,22 @@ import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
       pintar();
     });
   }
+  for (const [k, sel] of [['tipoA', libre.tipoA], ['raizB', libre.raizB], ['tipoB', libre.tipoB]] as const) {
+    sel.addEventListener('change', () => {
+      (op.libre as Record<string, string>)[k] = sel.value;
+      pintar();
+    });
+  }
   casillaPedal.addEventListener('change', () => {
     op.pedal = casillaPedal.checked;
     guardarJSON(CLAVE, op);
   });
   document.addEventListener('click', (e) => {
+    const fila = (e.target as Element).closest<HTMLButtonElement>('button[data-encaje]');
+    if (fila) {
+      op.libre.encaje = fila.dataset.encaje!;
+      return pintar();
+    }
     const b = (e.target as Element).closest<HTMLButtonElement>('button[data-zona]');
     if (!b) return;
     op.zona = b.dataset.zona as Zona['tipo'];
@@ -185,7 +323,7 @@ import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
     // Si en la zona no caben tres notas seguidas de cada tríada, suena la escala.
     if (lista.length === 0) lista = recorrido(n, z, '1');
     // La raíz del acorde como pedal, entre E2 y D#3 (el registro más grave de la guitarra).
-    const pedal = op.pedal ? 40 + ((pitchClass(parseNota(tonica)) - 4 + 12) % 12) : undefined;
+    const pedal = op.pedal ? 40 + ((pitchClass(parseNota(actual().raiz)) - 4 + 12) % 12) : undefined;
     const { eventos, duracion } = eventosArpegio(lista, tempo(), false, pedal);
     const paso = duracion / (lista.length + 2);
     let marcado = -1;
@@ -270,6 +408,66 @@ import { ULTIMA_POSICION } from '../../lib/arpegios.ts';
   }
   .nota-par {
     margin: 0 0 0.6rem;
+  }
+  .nota-par:empty {
+    display: none;
+  }
+  /* Par libre: tipo de A, raíz y tipo de B. */
+  .par-libre {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+  }
+  .par-libre[hidden] {
+    display: none;
+  }
+  /* Tabla de acordes en los que cabe el par libre (la pinta el script). */
+  .encajes {
+    margin: 1rem 0 0;
+  }
+  .encajes :global(.encajes-titulo) {
+    margin: 0 0 0.4rem;
+    font-size: 0.92rem;
+  }
+  .encajes :global(.tabla-encajes) {
+    overflow-x: auto;
+  }
+  .encajes :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  .encajes :global(th),
+  .encajes :global(td) {
+    padding: 0.3rem 0.6rem 0.3rem 0;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--borde);
+  }
+  .encajes :global(thead th) {
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+  }
+  /* El nombre de la escala puede partirse; el cifrado, no. */
+  .encajes :global(tbody th) {
+    min-width: 9rem;
+    font-weight: 400;
+    white-space: normal;
+  }
+  .encajes :global(.enlace-fila) {
+    white-space: nowrap;
+  }
+  .encajes :global(.enlace-fila) {
+    padding: 0;
+    font: inherit;
+    font-weight: 700;
+    color: var(--acento);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .encajes :global(tr.elegido) {
+    background: var(--acento-suave); /* COLOR: acorde elegido del par libre */
   }
   .leyenda {
     margin: 0.5rem 0 0;
