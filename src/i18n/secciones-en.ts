@@ -17,7 +17,7 @@ export const SECCIONES_EN: Record<string, { nombre: string; lema: string }> = {
   acordes: { nombre: 'Chords', lema: 'Voicings, triads, drops, comping and chord melody' },
   improvisacion: { nombre: 'Improvisation', lema: 'Scales, arpeggios, patterns and language' },
   armonia: { nombre: 'Harmony', lema: 'Progressions, functions and reharmonization' },
-  herramientas: { nombre: 'Tools', lema: 'Reference utilities and your notes' },
+  herramientas: { nombre: 'Tools', lema: 'Reference utilities, your practice log and your notes' },
 };
 
 export const PAGINAS_EN: Record<string, PaginaEn> = {

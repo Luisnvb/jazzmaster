@@ -65,12 +65,6 @@ export const SECCIONES: Seccion[] = [
         "estudio/ritmo",
         "Pulso, subdivisiones, swing y patrones de acompañamiento",
       ),
-      // Su dirección sigue en /herramientas/registro/: las direcciones no dependen de la sección.
-      pagina(
-        "Registro de práctica",
-        "herramientas/registro",
-        "Cronómetro por actividad, minutos por día, por sección y racha",
-      ),
     ],
   ),
   seccion(
@@ -283,7 +277,7 @@ export const SECCIONES: Seccion[] = [
       "Giant Steps y el ciclo de terceras mayores, con notas guía y shells",
     ),
   ]),
-  seccion("herramientas", "Herramientas", "Utilidades de consulta y tus apuntes", [
+  seccion("herramientas", "Herramientas", "Utilidades de consulta, tu registro de práctica y tus apuntes", [
     pagina(
       "Buscador de acordes",
       "herramientas/buscador-acordes",
@@ -318,6 +312,11 @@ export const SECCIONES: Seccion[] = [
       "Progresiones aleatorias",
       "herramientas/progresiones-aleatorias",
       "Cambios nuevos para leer, acompañar e improvisar, en cualquier tono",
+    ),
+    pagina(
+      "Registro de práctica",
+      "herramientas/registro",
+      "Cronómetro por actividad, minutos por día, por sección y racha",
     ),
     pagina(
       "Apuntes",
