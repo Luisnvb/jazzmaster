@@ -44,6 +44,14 @@ const indice = getHeadings().filter((h) => h.depth === 2);
         <button type="button" class="boton" data-division="3" aria-pressed="false">{T.tresillos}</button>
         <button type="button" class="boton" data-division="4" aria-pressed="false">{T.semicorcheas}</button>
       </div>
+      <!-- En el móvil, la división va en un selector en vez de botones. -->
+      <label class="campo solo-movil">{T.division}
+        <select data-sel-division>
+          <option value="2">{T.corcheas}</option>
+          <option value="3">{T.tresillos}</option>
+          <option value="4">{T.semicorcheas}</option>
+        </select>
+      </label>
       <label class="campo">{T.compases}
         <select data-compases>{[1, 2, 3, 4].map((n) => <option value={n}>{n}</option>)}</select>
       </label>
@@ -118,6 +126,7 @@ const indice = getHeadings().filter((h) => h.depth === 2);
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
   const selPatron = $<HTMLSelectElement>('[data-patron]');
   const selCompases = $<HTMLSelectElement>('[data-compases]');
+  const selDivision = $<HTMLSelectElement>('[data-sel-division]');
   const selMetronomo = $<HTMLSelectElement>('[data-metronomo]');
   const controlSwing = $<HTMLInputElement>('[data-swing]');
   const casillaCortos = $<HTMLInputElement>('[data-cortos]');
@@ -135,6 +144,7 @@ const indice = getHeadings().filter((h) => h.depth === 2);
     $('[data-swing-valor]').textContent = `${st.swing} % · ${nombreSwing(st.swing)}`;
     $('[data-solo-corcheas]').hidden = st.division !== 2;
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-division]')) b.setAttribute('aria-pressed', String(Number(b.dataset.division) === st.division));
+    selDivision.value = String(st.division);
     const p = PATRONES_RITMO.find((x) => x.id === st.patron);
     descripcion.textContent = p ? (T.patrones[p.id]?.[1] ?? p.descripcion) : T.propioAyuda;
     const porCompas = celdasPorCompas(st);
@@ -168,6 +178,15 @@ const indice = getHeadings().filter((h) => h.depth === 2);
     st.patron = 'propio';
     pintar();
   });
+  /** Cambia la división del pulso conservando los golpes que caen en los pulsos. */
+  function cambiarDivision(d: Division) {
+    if (d === st.division) return;
+    st.golpes = st.golpes.filter((g) => g % st.division === 0).map((g) => (g / st.division) * d);
+    st.division = d;
+    st.patron = 'propio';
+    pintar();
+  }
+  selDivision.addEventListener('change', () => cambiarDivision(Number(selDivision.value) as Division));
   selMetronomo.addEventListener('change', () => ((st.metronomo = selMetronomo.value as Estado['metronomo']), pintar()));
   controlSwing.addEventListener('input', () => ((st.swing = Number(controlSwing.value)), pintar()));
   casillaCortos.addEventListener('change', () => ((st.cortos = casillaCortos.checked), pintar()));
@@ -179,12 +198,7 @@ const indice = getHeadings().filter((h) => h.depth === 2);
       st.golpes = st.golpes.includes(i) ? st.golpes.filter((g) => g !== i) : [...st.golpes, i];
       st.patron = 'propio';
     } else if (b.dataset.division) {
-      const d = Number(b.dataset.division) as Division;
-      if (d === st.division) return;
-      // Al cambiar de división se conservan los golpes que caen en los pulsos.
-      st.golpes = st.golpes.filter((g) => g % st.division === 0).map((g) => (g / st.division) * d);
-      st.division = d;
-      st.patron = 'propio';
+      return cambiarDivision(Number(b.dataset.division) as Division);
     } else return;
     pintar();
   });
@@ -256,6 +270,18 @@ const indice = getHeadings().filter((h) => h.depth === 2);
     min-width: 9rem;
     font-weight: 400;
     color: var(--texto-suave);
+  }
+  /* Móvil: selector de división en vez de su fila de botones. */
+  .campo.solo-movil {
+    display: none;
+  }
+  @media (max-width: 40rem) {
+    .opciones > .grupo-botones {
+      display: none;
+    }
+    .campo.solo-movil {
+      display: flex;
+    }
   }
   .grupo-botones {
     display: flex;
