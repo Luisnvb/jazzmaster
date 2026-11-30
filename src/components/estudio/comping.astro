@@ -48,6 +48,13 @@ const REGISTROS = ['grave', 'medio', 'agudo', 'alternar'].map((v) => [v, T.regis
         <button type="button" class="boton" data-variacion="fijo" aria-pressed="false">{T.fijo}</button>
         <button type="button" class="boton" data-variacion="variado" aria-pressed="false">{T.variado}</button>
       </div>
+      <!-- En el móvil, ritmo, voicings y registro van en selectores en vez de botones. -->
+      <label class="campo solo-movil">{T.ritmo}
+        <select data-sel="variacion">
+          <option value="fijo">{T.fijo}</option>
+          <option value="variado">{T.variado}</option>
+        </select>
+      </label>
       <label class="campo" data-solo-fijo>{T.celula} <select data-celula>{CELULAS.map((c) => <option value={c.id}>{T.celulas[c.id] ?? c.nombre}</option>)}</select></label>
       <button type="button" class="boton" data-otra data-solo-variado title={T.otraAyuda}>{T.otra}</button>
     </div>
@@ -57,10 +64,19 @@ const REGISTROS = ['grave', 'medio', 'agudo', 'alternar'].map((v) => [v, T.regis
         <button type="button" class="boton" data-voicing="drop2" aria-pressed="false">Drop 2</button>
         <button type="button" class="boton" data-voicing="shells" aria-pressed="false">Shells</button>
       </div>
+      <label class="campo solo-movil">{T.voicings}
+        <select data-sel="voicing">
+          <option value="drop2">Drop 2</option>
+          <option value="shells">Shells</option>
+        </select>
+      </label>
       <div class="grupo-botones" role="group" aria-label={T.registro}>
         <span class="etiqueta">{T.registro}</span>
         {REGISTROS.map(([v, n]) => <button type="button" class="boton" data-registro={v} aria-pressed="false">{n}</button>)}
       </div>
+      <label class="campo solo-movil">{T.registro}
+        <select data-sel="registro">{REGISTROS.map(([v, n]) => <option value={v}>{n}</option>)}</select>
+      </label>
     </div>
     <div class="opciones">
       <label class="casilla"><input type="checkbox" data-bajo /> {T.bajo}</label>
@@ -143,6 +159,8 @@ const REGISTROS = ['grave', 'medio', 'agudo', 'alternar'].map((v) => [v, T.regis
   const selCelula = $<HTMLSelectElement>('[data-celula]');
   const casillas = { bajo: $<HTMLInputElement>('[data-bajo]'), charles: $<HTMLInputElement>('[data-charles]'), swing: $<HTMLInputElement>('[data-swing]') };
   const lista = $('[data-compases]');
+  /** Selectores del móvil: cada uno cambia la misma opción que su fila de botones. */
+  const selMovil = [...document.querySelectorAll<HTMLSelectElement>('select[data-sel]')];
   selProgresion.innerHTML = progresiones.map((p) => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('');
   selProgresion.value = op.progresion;
   selCelula.value = op.celula;
@@ -157,6 +175,7 @@ const REGISTROS = ['grave', 'medio', 'agudo', 'alternar'].map((v) => [v, T.regis
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-variacion]')) b.setAttribute('aria-pressed', String(b.dataset.variacion === op.variacion));
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-voicing]')) b.setAttribute('aria-pressed', String(b.dataset.voicing === op.voicing));
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-registro]')) b.setAttribute('aria-pressed', String(b.dataset.registro === op.registro));
+    for (const s of selMovil) s.value = String(op[s.dataset.sel as 'variacion' | 'voicing' | 'registro']);
     $('[data-solo-fijo]').hidden = op.variacion !== 'fijo';
     $('[data-solo-variado]').hidden = op.variacion !== 'variado';
     const cs = compases();
@@ -193,6 +212,7 @@ const REGISTROS = ['grave', 'medio', 'agudo', 'alternar'].map((v) => [v, T.regis
 
   selProgresion.addEventListener('change', () => ((op.progresion = selProgresion.value), pintar()));
   selCelula.addEventListener('change', () => ((op.celula = selCelula.value), pintar()));
+  for (const s of selMovil) s.addEventListener('change', () => ((op as unknown as Record<string, string>)[s.dataset.sel!] = s.value, pintar()));
   for (const [k, c] of Object.entries(casillas)) c.addEventListener('change', () => (((op as unknown as Record<string, boolean>)[k] = c.checked), guardarJSON(CLAVE, op)));
   document.addEventListener('click', (e) => {
     const el = e.target as Element;
@@ -264,6 +284,18 @@ const REGISTROS = ['grave', 'medio', 'agudo', 'alternar'].map((v) => [v, T.regis
     font-size: 0.82rem;
     font-weight: 700;
     color: var(--texto-suave);
+  }
+  /* Móvil: selectores en vez de las filas de botones. */
+  .campo.solo-movil {
+    display: none;
+  }
+  @media (max-width: 40rem) {
+    .opciones > .grupo-botones {
+      display: none;
+    }
+    .campo.solo-movil {
+      display: flex;
+    }
   }
   .campo {
     display: flex;
