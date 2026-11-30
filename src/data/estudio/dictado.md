@@ -11,7 +11,7 @@ Es la forma más directa de unir oído y mano: no hay tiempo para pensar nombres
 3. **🎸 Tu turno**: el acompañamiento sigue solo y tú tocas la frase. El pulso encendido te dice por dónde vas.
 4. La vuelta siguiente trae una frase nueva, sobre el compás siguiente del contexto.
 
-Con **Cada frase: dos o tres veces**, la misma frase se repite antes de cambiar: la primera vez la buscas y la segunda la confirmas. **↺ Escuchar la frase** la toca una vez sin compás de respuesta, para oírla con calma; **↻ Otra frase** la cambia.
+Con **Cada frase: dos o tres veces**, la misma frase se repite antes de cambiar: la primera vez la buscas y la segunda la confirmas. **↺ Escuchar la frase** la toca una vez sin compás de respuesta, para oírla con calma; **↻ Otra frase** la cambia, y en un contexto de varios compases **⏭ Siguiente acorde** pasa al compás siguiente sin esperar a que acabe la vuelta.
 
 Todas las frases caben en la **posición** elegida (el índice en ese traste, de un traste antes a cuatro después), así que nunca hay que saltar por el mástil para tocarlas.
 

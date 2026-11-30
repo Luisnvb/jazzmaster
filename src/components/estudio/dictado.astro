@@ -105,6 +105,7 @@ const AYUDAS = ['oido', 'lenguaje', 'respuesta', 'siempre'].map((id) => [id, ...
       <button type="button" data-audio="bucle" aria-pressed="false" title={T.empezarAyuda}>{T.empezar}</button>
       <button type="button" data-audio="escuchar" aria-pressed="false" title={T.escucharAyuda}>{T.escuchar}</button>
       <button type="button" class="boton" data-otra title={T.otraAyuda}>{T.otra}</button>
+      <button type="button" class="boton" data-siguiente-acorde title={T.siguienteAyuda} hidden>{T.siguiente}</button>
       <button type="button" class="boton" data-revelar title={T.revelarAyuda}>{T.revelar}</button>
       <button type="button" data-detener>{I.detener}</button>
     </div>
@@ -220,6 +221,7 @@ const AYUDAS = ['oido', 'lenguaje', 'respuesta', 'siempre'].map((id) => [id, ...
   const filaFrase = $('[data-frase]');
   const caja = $('[data-mastil]');
   const botonRevelar = $<HTMLButtonElement>('[data-revelar]');
+  const botonSiguiente = $<HTMLButtonElement>('[data-siguiente-acorde]');
 
   $('[data-grupo-cadencias]').insertAdjacentHTML('beforeend', progresiones.map((p) => `<option value="prog:${esc(p.id)}">${esc(p.nombre)}</option>`).join(''));
   const contextoValido = (id: string) => [...selContexto.options].some((o) => o.value === id);
@@ -336,6 +338,8 @@ const AYUDAS = ['oido', 'lenguaje', 'respuesta', 'siempre'].map((id) => [id, ...
     const c = contexto();
     const [aNombre, aDescripcion] = T.aspectos[a.id] ?? [a.nombre, a.descripcion];
     descripcion.innerHTML = `<strong>${esc(c.nombre)}:</strong> ${esc(c.descripcion)} <strong>${esc(aNombre)}:</strong> ${esc(aDescripcion)}`;
+    // Con un solo compás (un vamp) no hay acorde siguiente.
+    botonSiguiente.hidden = c.compases.length < 2;
     guardarJSON(CLAVE, op);
   }
 
@@ -371,6 +375,11 @@ const AYUDAS = ['oido', 'lenguaje', 'respuesta', 'siempre'].map((id) => [id, ...
     if (!b) return;
     if (b.hasAttribute('data-otra')) {
       cambio();
+    } else if (b.hasAttribute('data-siguiente-acorde')) {
+      // Frase nueva en el compás siguiente; si está sonando, entra en la vuelta siguiente.
+      nueva(true);
+      pendiente = sonando;
+      if (!sonando) pintar(frase, 'parado');
     } else if (b.hasAttribute('data-revelar')) {
       revelada = true;
       if (!sonando) pintar(frase, 'parado');
