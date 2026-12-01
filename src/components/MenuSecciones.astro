@@ -2,8 +2,7 @@
 // Lista de secciones con sus páginas (lib/secciones.ts): el menú que abre la guitarra
 // de la cabecera y el de la portada. Cada sección es un desplegable con sus páginas
 // (las favoritas primero, lib/paginas-favoritas.ts); la de una sola página es un
-// enlace directo. Herramientas puede llevar debajo contenido (slot "herramientas": en la
-// portada, el botón del Registro de práctica).
+// enlace directo.
 // Solo puede haber un desplegable abierto a la vez (salvo en la portada en pantalla grande,
 // que los abre todos). Lo abierto no se guarda: `data-inicial` es el estado de partida, al
 // que vuelve el menú de la cabecera al cerrarse (layouts/Base.astro).
@@ -65,7 +64,6 @@ const T = INTERFAZ[idioma];
               ))}
             </ul>
           </details>
-          {s.id === 'herramientas' && <slot name="herramientas" />}
         </li>
       ),
     )

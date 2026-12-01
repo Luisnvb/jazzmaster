@@ -3,24 +3,20 @@
 // guitarra, y debajo una cita al azar (src/data/citas.yaml). En pantalla grande se ven
 // todas en columnas, sin la barra de secciones de la cabecera; en el móvil van
 // plegadas. Las páginas favoritas salen las primeras de cada lista
-// (lib/paginas-favoritas.ts, desde layouts/Base.astro). Bajo Herramientas va el botón
-// del Registro de práctica (empieza, pausa y termina una sesión con la última actividad
-// elegida, lib/registro.ts). La usan src/pages/index.astro (español) y src/pages/en/index.astro.
+// (lib/paginas-favoritas.ts, desde layouts/Base.astro). La usan src/pages/index.astro
+// (español) y src/pages/en/index.astro.
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import MenuSecciones from './MenuSecciones.astro';
 import { porOrden } from '../lib/orden.ts';
-import { ruta } from '../lib/rutas.ts';
-import { conPrefijo, type Idioma } from '../i18n/idiomas.ts';
+import type { Idioma } from '../i18n/idiomas.ts';
 import { INTERFAZ } from '../i18n/interfaz.ts';
-import { PAGINAS_EN } from '../i18n/secciones-en.ts';
 
 interface Props {
   idioma: Idioma;
 }
 const { idioma } = Astro.props;
 const T = INTERFAZ[idioma];
-const registro = idioma === 'en' ? ruta(conPrefijo('en', PAGINAS_EN['herramientas/registro'].direccion!)) : ruta('herramientas/registro');
 
 const citas = porOrden(await getCollection('citas')).map(({ data }) => ({
   texto: data.texto,
@@ -36,25 +32,7 @@ const datos = JSON.stringify(citas).replace(/</g, '\\u003c');
   <Fragment slot="encabezado">JAZZ<span class="master">MASTER</span></Fragment>
   <h2 class="visualmente-oculto">{T.secciones}</h2>
   <div class="portada" data-portada>
-    <MenuSecciones idioma={idioma} columnas>
-      <Fragment slot="herramientas">
-        <div class="registro-rapido" aria-label={T.registroPractica} role="group">
-          <div data-registro-parado>
-            <button type="button" class="boton principal pequeno" data-registro-empezar>{T.registrar}</button>
-            <a class="actividad" href={registro} data-registro-ultima title={T.cambiarActividad}></a>
-          </div>
-          <div data-registro-activo hidden>
-            <div class="reloj-rapido"><span class="punto" aria-hidden="true"></span><span data-registro-reloj>0:00:00</span></div>
-            <a class="actividad" href={registro} data-registro-actividad></a>
-            <div class="botones-rapido">
-              <button type="button" class="boton pequeno" data-registro-pausar>{T.pausar}</button>
-              <button type="button" class="boton principal pequeno" data-registro-terminar>{T.terminar}</button>
-            </div>
-          </div>
-          <p class="aviso-registro" data-registro-aviso role="status"></p>
-        </div>
-      </Fragment>
-    </MenuSecciones>
+    <MenuSecciones idioma={idioma} columnas />
   </div>
   <figure class="cita" data-cita hidden>
     <blockquote><p data-cita-texto></p></blockquote>
@@ -65,26 +43,9 @@ const datos = JSON.stringify(citas).replace(/</g, '\\u003c');
 </Base>
 
 <script>
-  import { borrar, guardarJSON, leerJSON } from '../lib/almacen.ts';
-  import { nuevoId } from '../lib/apuntes.ts';
-  import {
-    alternarPausa,
-    cerrarSesion,
-    duracion,
-    empezarSesion,
-    enCursoValido,
-    ordenarSesiones,
-    reloj,
-    segundosEnCurso,
-    sesionesValidas,
-    ultimaActividad,
-  } from '../lib/registro.ts';
-  import { nombreActividad } from '../lib/secciones.ts';
-  import { formatear, idiomaValido } from '../i18n/idiomas.ts';
-  import { INTERFAZ } from '../i18n/interfaz.ts';
+  import { idiomaValido } from '../i18n/idiomas.ts';
 
   const idioma = idiomaValido(document.documentElement.lang);
-  const T = INTERFAZ[idioma];
 
   interface Cita {
     texto: string;
@@ -108,66 +69,16 @@ const datos = JSON.stringify(citas).replace(/</g, '\\u003c');
     caja.hidden = false;
   }
 
-  // Registro de práctica: las mismas claves que la página del registro, así el
-  // cronómetro es el mismo aquí y allí.
-  const EN_CURSO = 'registro:en-curso';
-  const $r = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
-  const avisoRegistro = $r('[data-registro-aviso]');
-
-  function pintarRegistro() {
-    const e = enCursoValido(leerJSON(EN_CURSO));
-    $r('[data-registro-parado]').hidden = !!e;
-    $r('[data-registro-activo]').hidden = !e;
-    if (!e) {
-      const [, actividad] = ultimaActividad(leerJSON('registro:ultima'));
-      $r('[data-registro-ultima]').textContent = formatear(T.actividad, { actividad: nombreActividad(actividad, idioma) });
-      return;
-    }
-    $r('[data-registro-reloj]').textContent = reloj(segundosEnCurso(e, Date.now()));
-    $r('[data-registro-actividad]').textContent = nombreActividad(e.actividad, idioma);
-    $r('[data-registro-activo]').classList.toggle('pausado', e.desde === null);
-    $r('[data-registro-pausar]').textContent = e.desde === null ? T.seguir : T.pausar;
-  }
-
-  $r('[data-registro-empezar]').addEventListener('click', () => {
-    guardarJSON(EN_CURSO, empezarSesion(Date.now(), ultimaActividad(leerJSON('registro:ultima'))));
-    avisoRegistro.textContent = '';
-    pintarRegistro();
-  });
-  $r('[data-registro-pausar]').addEventListener('click', () => {
-    const e = enCursoValido(leerJSON(EN_CURSO));
-    if (e) guardarJSON(EN_CURSO, alternarPausa(e, Date.now()));
-    pintarRegistro();
-  });
-  $r('[data-registro-terminar]').addEventListener('click', () => {
-    const e = enCursoValido(leerJSON(EN_CURSO));
-    if (!e) return pintarRegistro();
-    const s = cerrarSesion(e, Date.now(), nuevoId('s'));
-    if (s) {
-      const sesiones = ordenarSesiones([s, ...sesionesValidas(leerJSON('registro:sesiones'))]);
-      avisoRegistro.textContent = guardarJSON('registro:sesiones', sesiones) ? formatear(T.guardada, { duracion: duracion(s.segundos) }) : T.noGuardada;
-    } else avisoRegistro.textContent = T.muyCorta;
-    borrar(EN_CURSO);
-    pintarRegistro();
-  });
-  setInterval(pintarRegistro, 1000);
-  pintarRegistro();
-
-  // Si se cambia en otra pestaña, o al volver con «atrás».
-  addEventListener('storage', pintarRegistro);
-  addEventListener('pageshow', (e) => {
-    if (!e.persisted) return;
-    pintarRegistro();
-    // Al volver con «atrás», las secciones como al entrar (lo abierto no se guarda).
-    ajustar();
-  });
-
   // Pantalla grande: todas las secciones abiertas y sin plegar; en el móvil, plegadas.
   const grande = matchMedia('(min-width: 60rem)');
   const desplegables = [...document.querySelectorAll<HTMLDetailsElement>('[data-portada] details')];
   const ajustar = () => desplegables.forEach((d) => (d.open = grande.matches));
   grande.addEventListener('change', ajustar);
   ajustar();
+  // Al volver con «atrás», las secciones como al entrar (lo abierto no se guarda).
+  addEventListener('pageshow', (e) => {
+    if (e.persisted) ajustar();
+  });
   for (const d of desplegables) {
     d.querySelector('summary')!.addEventListener('click', (e) => {
       if (grande.matches) e.preventDefault();
@@ -219,72 +130,6 @@ const datos = JSON.stringify(citas).replace(/</g, '\\u003c');
   /* En la portada, la línea de cada lista de páginas va en el color de acento. */
   .portada :global(.paginas) {
     border-left-color: var(--acento);
-  }
-  .registro-rapido {
-    margin: 0 0 0.75rem;
-  }
-  .registro-rapido .pequeno {
-    padding: 0.3rem 0.6rem;
-    font-size: 0.85rem;
-  }
-  .registro-rapido .actividad {
-    display: block;
-    margin-top: 0.3rem;
-    font-size: 0.8rem;
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--texto-suave);
-    text-decoration: none;
-  }
-  .registro-rapido .actividad:hover {
-    color: var(--acento);
-  }
-  .reloj-rapido {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 1.4rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-  /* COLOR: el registro está contando */
-  .punto {
-    width: 0.55rem;
-    height: 0.55rem;
-    border-radius: 50%;
-    background: var(--acento);
-    animation: latido 1.2s ease-in-out infinite;
-  }
-  .pausado .reloj-rapido {
-    color: var(--texto-suave);
-  }
-  .pausado .punto {
-    background: var(--texto-suave);
-    animation: none;
-  }
-  @keyframes latido {
-    50% {
-      opacity: 0.25;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .punto {
-      animation: none;
-    }
-  }
-  .botones-rapido {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    margin-top: 0.4rem;
-  }
-  .aviso-registro {
-    margin: 0.3rem 0 0;
-    font-size: 0.8rem;
-    color: var(--texto-suave);
-  }
-  .aviso-registro:empty {
-    display: none;
   }
   @media (max-width: 59.99rem) {
     .portada {
