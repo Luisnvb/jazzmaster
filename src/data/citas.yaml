@@ -76,10 +76,6 @@
   texto: "If you hit a wrong note, then make it right by what you play afterwards."
   autor: Joe Pass
 
-- id: marsalis-structured
-  texto: "Jazz is not just, 'Well, man, this is what I feel like playing.' It's a very structured thing that comes down from a tradition and requires a lot of thought and study."
-  autor: Wynton Marsalis
-
 - id: davis-sound-like-yourself
   texto: "Sometimes you have to play a long time to be able to play like yourself."
   autor: Miles Davis
@@ -115,12 +111,6 @@
 - id: armstrong-retire
   texto: "Musicians don't retire; they stop when there's no more music in them."
   autor: Louis Armstrong
-
-- id: vian-ecume
-  texto: "Il y a seulement deux choses : c'est l'amour, de toutes les façons, avec des jolies filles, et la musique de La Nouvelle-Orléans ou de Duke Ellington. Le reste devrait disparaître, car le reste est laid."
-  autor: Boris Vian
-  idioma: fr
-  traduccion: "Solo hay dos cosas: el amor, de todas las maneras, con chicas bonitas, y la música de Nueva Orleans o de Duke Ellington. Lo demás debería desaparecer, porque lo demás es feo."
 
 - id: jobim-principiantes
   texto: "O Brasil não é para principiantes."
@@ -178,10 +168,6 @@
   texto: "Music is an open sky."
   autor: Sonny Rollins
 
-- id: marsalis-negotiate
-  texto: "The real power of jazz and the innovation of jazz is that a group of people can come together and create improvised art and negotiate their agendas with each other. And that negotiation is the art."
-  autor: Wynton Marsalis
-
 - id: monk-freedom
   texto: "Jazz and freedom go hand in hand."
   autor: Thelonious Monk
@@ -193,10 +179,6 @@
 - id: blakey-dust
   texto: "Music washes away the dust of everyday life."
   autor: Art Blakey
-
-- id: dameron-beauty
-  texto: "There's enough ugliness in the world. I'm interested in beauty."
-  autor: Tadd Dameron
 
 - id: davis-legend
   texto: "A legend is an old man with a cane known for what he used to do. I'm still doing it."
