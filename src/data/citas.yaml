@@ -1,4 +1,4 @@
-# Citas de los grandes del jazz, en su idioma original. La portada muestra una al azar
+# Citas de los grandes del jazz (y de otros músicos y artistas), en su idioma original. La portada muestra una al azar
 # cada vez que se abre.
 #
 #   texto:  la cita, tal cual (sin comillas: las pone la web)
@@ -181,3 +181,77 @@
 - id: marsalis-negotiate
   texto: "The real power of jazz and the innovation of jazz is that a group of people can come together and create improvised art and negotiate their agendas with each other. And that negotiation is the art."
   autor: Wynton Marsalis
+
+- id: monk-freedom
+  texto: "Jazz and freedom go hand in hand."
+  autor: Thelonious Monk
+
+- id: evans-hard-work
+  texto: "I believe in things that are developed through hard work."
+  autor: Bill Evans
+
+- id: blakey-dust
+  texto: "Music washes away the dust of everyday life."
+  autor: Art Blakey
+
+- id: dameron-beauty
+  texto: "There's enough ugliness in the world. I'm interested in beauty."
+  autor: Tadd Dameron
+
+- id: davis-legend
+  texto: "A legend is an old man with a cane known for what he used to do. I'm still doing it."
+  autor: Miles Davis
+
+- id: metheny-verb
+  texto: "To me if it's anything, jazz is a verb, it's more like a process than it is a thing."
+  autor: Pat Metheny
+
+- id: jarrett-creativity
+  texto: "Creativity is what makes humanity move."
+  autor: Keith Jarrett
+
+- id: jarrett-listener
+  texto: "If I remain a listener and don't think of myself as a player, and don't try to control what happens, something happens."
+  autor: Keith Jarrett
+
+- id: debussy-regles
+  texto: "Les œuvres d'art font les règles ; les règles ne font pas les œuvres d'art."
+  autor: Claude Debussy
+  idioma: fr
+  traduccion: "Las obras de arte crean las reglas; las reglas no crean las obras de arte."
+
+- id: schumann-licht
+  texto: "Licht senden in die Tiefe des menschlichen Herzens – des Künstlers Beruf!"
+  autor: Robert Schumann
+  idioma: de
+  traduccion: "Enviar luz a lo más hondo del corazón humano: esa es la vocación del artista."
+
+- id: bernstein-unnameable
+  texto: "Music can name the unnameable and communicate the unknowable."
+  autor: Leonard Bernstein
+
+- id: waits-melodies
+  texto: "I like beautiful melodies telling me terrible things."
+  autor: Tom Waits
+
+- id: stravinsky-felt
+  texto: "I haven't understood a bar of music in my life, but I have felt it."
+  autor: Igor Stravinsky
+
+- id: hugo-silence
+  texto: "La musique exprime ce qui ne peut être dit et sur quoi il est impossible de rester silencieux."
+  autor: Victor Hugo
+  idioma: fr
+  traduccion: "La música expresa lo que no puede decirse y sobre lo que es imposible permanecer en silencio."
+
+- id: cohen-crack
+  texto: "There is a crack in everything. That's how the light gets in."
+  autor: Leonard Cohen
+
+- id: bowie-further
+  texto: "If you feel safe in the area you're working in, you're not working in the right area. Always go a little further into the water than you feel you're capable of being in."
+  autor: David Bowie
+
+- id: eno-art
+  texto: "Art is everything that you don't have to do."
+  autor: Brian Eno

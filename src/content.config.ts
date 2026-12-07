@@ -168,7 +168,7 @@ const improvisacion = z.object({
   estudio: z.array(z.string()).default([]),
 });
 
-// Citas de músicos de jazz para la portada (una al azar), en su idioma original.
+// Citas de músicos (sobre todo de jazz) y artistas para la portada (una al azar), en su idioma original.
 const citas = defineCollection({
   loader: archivo('src/data/citas.yaml'),
   schema: z.object({
