@@ -262,6 +262,20 @@ const modos = (['ascendente', 'descendente', 'armonico'] as const).map((id) => (
     botonNuevo.focus();
   });
 
+  // Barra espaciadora: repite la pregunta si está sin responder; si no, pide otra.
+  // Como en lib/cliente.ts (conectarAudio): no al escribir, ni sobre un botón o enlace
+  // al que se llegó con el teclado (el espacio ya lo pulsa).
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const destino = e.target as Element;
+    if (destino.closest('input, select, textarea, [contenteditable]')) return;
+    if (destino.closest('button, a, summary')?.matches(':focus-visible')) return;
+    const boton = pregunta && !respondida ? botonRepetir : botonNuevo;
+    if (boton.disabled) return;
+    e.preventDefault();
+    boton.click();
+  });
+
   // ---- Ajustes: eventos ----
   for (const c of [...casillasModo, ...casillasIntervalo]) c.addEventListener('change', actualizarAjustes);
   selectorTonica.addEventListener('change', guardarAjustes);
