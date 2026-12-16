@@ -24,6 +24,14 @@ const inicial = 'C';
     conTonica && (
       <>
         <span class="etiqueta">{etiqueta}</span>
+        {/* En el móvil, un desplegable en lugar de los botones (lib/cliente.ts los mantiene a la par). */}
+        <select class="desplegable" data-tonica-desplegable aria-label={etiqueta}>
+          {TONICAS.map((t) => (
+            <option value={t} selected={t === inicial}>
+              {t}
+            </option>
+          ))}
+        </select>
         <div class="botones">
           {TONICAS.map((t) => (
             <button type="button" data-tonica={t} aria-pressed={t === inicial ? 'true' : 'false'}>
@@ -109,6 +117,9 @@ const inicial = 'C';
     border-color: var(--acento);
     color: var(--sobre-acento);
   }
+  .desplegable {
+    display: none;
+  }
   @media (max-width: 60rem) {
     .selector {
       display: block;
@@ -121,21 +132,31 @@ const inicial = 'C';
       grid-template-columns: repeat(6, 1fr);
     }
   }
-  /* Móvil: fija ocuparía media pantalla; se queda arriba y se desplaza con la página. */
+  /* Móvil: fija ocuparía media pantalla; se queda arriba y se desplaza con la página.
+     La tónica se elige en un desplegable, en la misma línea que su etiqueta. */
   @media (max-width: 40rem) {
+    .selector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 0.6rem;
+    }
     .etiqueta {
-      margin-bottom: 0.2rem;
+      display: inline;
+      margin-bottom: 0;
     }
     .botones {
-      gap: 0.25rem;
+      display: none;
     }
-    button {
+    .desplegable {
+      display: block;
+      width: auto;
+      min-width: 5rem;
       min-height: 1.9rem;
-      font-size: 0.88rem;
+      margin: 0;
     }
     .extra {
       gap: 0.3rem 1rem;
-      margin-top: 0.4rem;
+      margin-left: 0;
     }
     .extra :global(select) {
       min-width: 0;

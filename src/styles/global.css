@@ -21,7 +21,6 @@
   --acento: #3f7a85; /* COLOR: acento (verde azulado): botones activos, tónica de los diagramas, enlaces, subrayados y deslizadores */
   --acento-suave: color-mix(in srgb, var(--acento) 16%, transparent); /* COLOR: acento muy claro (acorde que suena, selección) */
   --sobre-acento: #ffffff; /* COLOR: texto encima del color de acento */
-  --crema: #f4e7c6; /* COLOR: crema de la guitarra del logo: fondo de los botones de tocar */
   --borde: #dcdcd8; /* COLOR: bordes de tarjetas, botones y campos, y líneas separadoras */
   --bien: #00875a; /* COLOR: aciertos del entrenador de oído */
   --mal: #d6002f; /* COLOR: errores, botones de borrar */
@@ -169,27 +168,38 @@ code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-siz
 }
 .botones-audio button:hover,
 .boton:hover:not(:disabled) { border-color: var(--acento); color: var(--acento); }
-/* El primero de cada fila de audio es el de tocar: fondo crema (el de la guitarra) y borde
-   de acento; relleno de acento solo mientras suena. */
+/* El primero de cada fila de audio es el de tocar: relleno de acento. */
 .botones-audio > button:first-child:not([data-detener]):not(.eliminar):not(.sonando) {
-  color: var(--texto);
-  background: var(--crema);
-  border: 2px solid var(--acento);
+  color: var(--sobre-acento);
+  background: var(--acento); /* COLOR: botón de tocar */
+  border-color: var(--acento);
 }
 .botones-audio > button:first-child:not([data-detener]):not(.eliminar):not(.sonando):hover {
-  color: var(--texto);
-  background: color-mix(in srgb, var(--crema) 88%, var(--texto)); /* COLOR: crema algo más oscuro al pasar el ratón */
+  color: var(--sobre-acento);
+  filter: brightness(1.1);
 }
-.botones-audio button.sonando,
 .boton.principal,
 .boton[aria-pressed='true'] {
   background: var(--acento);
   border-color: var(--acento);
   color: var(--sobre-acento);
 }
-.botones-audio button.sonando:hover,
 .boton.principal:hover:not(:disabled),
 .boton[aria-pressed='true']:hover:not(:disabled) { color: var(--sobre-acento); filter: brightness(1.1); }
+/* El botón que está sonando hace de Detener (lib/cliente.ts, conectarAudio, le cambia el
+   texto): acento claro con borde y texto de acento. */
+.botones-audio button.sonando,
+button.sonando[data-audio] {
+  background: var(--acento-suave); /* COLOR: botón que está sonando (pulsarlo lo para) */
+  border-color: var(--acento);
+  color: var(--acento);
+}
+.botones-audio button.sonando:hover,
+button.sonando[data-audio]:hover:not(:disabled) {
+  color: var(--acento);
+  background: color-mix(in srgb, var(--acento) 26%, transparent); /* COLOR: botón que suena, al pasar el ratón */
+  filter: none;
+}
 .boton.peligro { color: var(--mal); }
 .boton.peligro:hover:not(:disabled) { border-color: var(--mal); color: var(--mal); }
 .boton:disabled { opacity: 0.4; cursor: default; }
@@ -275,8 +285,10 @@ label.casilla input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: va
 [data-restaurar-eliminados] { margin: 0 0 1rem; }
 .herramientas [data-restaurar-eliminados] { margin: 0; }
 
-/* Los botones Detener solo se activan mientras suena algo (lib/cliente.ts marca <html>). */
+/* Los botones Detener solo se activan mientras suena algo (lib/cliente.ts marca <html>).
+   Junto a botones de tocar no hacen falta: el que suena se convierte en Detener. */
 html:not(.reproduciendo) [data-detener] { opacity: 0.4; pointer-events: none; }
+:has(> button[data-audio]) > [data-detener] { display: none; }
 
 /* Grupos ocultos por el selector de arpegio (lib/cliente.ts, conectarFiltroArpegio). */
 .fuera-de-filtro { display: none !important; }

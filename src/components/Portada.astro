@@ -127,9 +127,10 @@ const datos = JSON.stringify(citas).replace(/</g, '\\u003c');
   .portada {
     margin-bottom: 3.5rem;
   }
-  /* En la portada, la línea de cada lista de páginas va en el color de acento. */
+  /* En la portada, las listas de páginas van sin la línea de la izquierda. */
   .portada :global(.paginas) {
-    border-left-color: var(--acento);
+    padding-left: 0;
+    border-left: none;
   }
   @media (max-width: 59.99rem) {
     .portada {

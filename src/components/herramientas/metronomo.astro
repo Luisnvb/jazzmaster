@@ -110,9 +110,7 @@ const T = METRONOMO[Astro.props.idioma];
   const estado = $('[data-estado]');
   const selPulsos = $<HTMLSelectElement>('[data-num-pulsos]');
   const swing = $<HTMLInputElement>('[data-swing]');
-  const empezar = $<HTMLButtonElement>('[data-audio="metronomo"]');
 
-  let sonando = false;
   let pulsoActual = -1;
   let callado = false;
 
@@ -216,16 +214,11 @@ const T = METRONOMO[Astro.props.idioma];
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || escribiendo(e)) return;
     if (e.key === 't' || e.key === 'T') tap();
-    // Espacio: empezar o parar (salvo sobre un botón, que ya lo pulsa).
-    if (e.key === ' ' && !(e.target as Element).closest('button')) {
-      e.preventDefault();
-      (sonando ? $<HTMLButtonElement>('[data-detener]') : empezar).click();
-    }
+    // El espacio (empezar o parar) lo lleva conectarAudio, como en todas las páginas.
   });
 
   conectarAudio(() => {
     let compas = 0;
-    sonando = true;
     const r: Reproduccion = { eventos: [], instrumento: 'piano', bucle: () => true, duracion: 1 };
     const preparar = () => {
       const bpm = tempoEnCompas(op, compas);
@@ -249,7 +242,6 @@ const T = METRONOMO[Astro.props.idioma];
     preparar();
     r.otraVuelta = preparar;
     r.alTerminar = () => {
-      sonando = false;
       pulsoActual = -1;
       callado = false;
       estado.textContent = '';

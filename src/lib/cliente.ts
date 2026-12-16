@@ -45,14 +45,18 @@ export function conectarTonica(alCambiar: (tonica: string) => void) {
   if (!selector) return;
   const clave = `tonica:${selector.dataset.clave}`;
   const botones = [...selector.querySelectorAll<HTMLButtonElement>('button[data-tonica]')];
+  // Desplegable del móvil: las mismas tónicas que los botones.
+  const desplegable = selector.querySelector<HTMLSelectElement>('[data-tonica-desplegable]');
 
   const elegir = (tonica: string) => {
     for (const b of botones) b.setAttribute('aria-pressed', String(b.dataset.tonica === tonica));
+    if (desplegable) desplegable.value = tonica;
     guardar(clave, tonica);
     alCambiar(tonica);
   };
 
   for (const b of botones) b.addEventListener('click', () => elegir(b.dataset.tonica!));
+  desplegable?.addEventListener('change', () => elegir(desplegable.value));
   const inicial =
     botonDeTonica(botones, new URLSearchParams(location.search).get('tonica')) ?? botonDeTonica(botones, leer(clave));
   if (inicial) elegir(inicial.dataset.tonica!);
@@ -174,16 +178,39 @@ export interface Reproduccion {
  * pulsado y devuelve la secuencia que debe sonar. Pulsar el botón que está
  * sonando lo para; pulsar otro sustituye lo que suena. Los botones
  * [data-detener] paran cualquier reproducción.
+ *
+ * Si el botón tiene al lado un [data-detener] (que el CSS oculta), mientras suena
+ * lleva el texto de ese botón: el mismo botón sirve para tocar y para parar.
+ * La barra espaciadora para lo que suena o, si no suena nada, pulsa el primer
+ * botón de tocar visible de la página.
  */
 export function conectarAudio(construir: (boton: HTMLButtonElement) => Evento[] | Reproduccion) {
   let activo: HTMLButtonElement | null = null;
+  /** Contenido original de los botones que muestran «Detener» mientras suenan. */
+  const originales = new WeakMap<HTMLButtonElement, { html: string; detener: string }>();
+
+  const textoDetener = (boton: HTMLButtonElement) =>
+    boton.parentElement?.querySelector<HTMLButtonElement>(':scope > [data-detener]')?.textContent?.trim();
 
   const marcar = (boton: HTMLButtonElement | null) => {
-    activo?.classList.remove('sonando');
-    activo?.setAttribute('aria-pressed', 'false');
+    if (activo) {
+      activo.classList.remove('sonando');
+      activo.setAttribute('aria-pressed', 'false');
+      const original = originales.get(activo);
+      // Si la página cambió el texto mientras sonaba, se respeta el suyo.
+      if (original && activo.textContent?.trim() === original.detener) activo.innerHTML = original.html;
+      originales.delete(activo);
+    }
     activo = boton;
-    activo?.classList.add('sonando');
-    activo?.setAttribute('aria-pressed', 'true');
+    if (activo) {
+      activo.classList.add('sonando');
+      activo.setAttribute('aria-pressed', 'true');
+      const detener = textoDetener(activo);
+      if (detener) {
+        originales.set(activo, { html: activo.innerHTML, detener });
+        activo.textContent = detener;
+      }
+    }
     document.documentElement.classList.toggle('reproduciendo', activo !== null);
     pantallaEncendida(activo !== null);
   };
@@ -221,6 +248,22 @@ export function conectarAudio(construir: (boton: HTMLButtonElement) => Evento[] 
     }
     reproduccion?.alTerminar?.();
     if (activo === boton) marcar(null);
+  });
+
+  document.addEventListener('keydown', (evento) => {
+    if (evento.key !== ' ' || evento.defaultPrevented) return;
+    if (evento.ctrlKey || evento.metaKey || evento.altKey || evento.repeat) return;
+    const destino = evento.target as Element;
+    if (destino.closest('input, select, textarea, [contenteditable]')) return;
+    // Un botón o enlace al que se llegó con el teclado lo pulsa el propio espacio; si se
+    // llegó con el ratón (o el dedo), el espacio toca o para como en el resto de la página.
+    const pulsable = destino.closest('button, a, summary');
+    if (pulsable?.matches(':focus-visible')) return;
+    const visible = (b: HTMLButtonElement) => !b.disabled && b.getClientRects().length > 0;
+    const boton = activo ?? [...document.querySelectorAll<HTMLButtonElement>('button[data-audio]')].find(visible);
+    if (!boton) return;
+    evento.preventDefault();
+    boton.click();
   });
 }
 
