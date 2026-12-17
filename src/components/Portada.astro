@@ -136,5 +136,9 @@ const datos = JSON.stringify(citas).replace(/</g, '\\u003c');
     .portada {
       max-width: 36rem;
     }
+    /* Plegadas (móvil), las páginas van algo sangradas bajo su sección. */
+    .portada :global(.paginas) {
+      padding-left: 1rem;
+    }
   }
 </style>
