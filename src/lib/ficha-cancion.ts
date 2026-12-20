@@ -4,6 +4,7 @@ import { aplicarCambios, type Cambios, type Voicing } from './acordes-datos.ts';
 import { borrar, descargar, elegirArchivo, esc, guardarJSON, leerJSON } from './almacen.ts';
 import { eliminar } from './eliminados.ts';
 import { cancionACmb, claveCancion as clave, cmbACancion, nombreArchivo, type Cancion } from './cancion.ts';
+import { aplicarTexto, cambiarCelda, textoDeCelda, textoDeCmb } from './cifrado-texto.ts';
 import { analizarCelda, htmlCifrado, secuenciaAcorde, secuenciaCifrado, tiemposCifrado } from './cifrado-vista.ts';
 import { conectarAudio } from './cliente.ts';
 import { favoritos } from './favoritos.ts';
@@ -14,15 +15,10 @@ import {
   compasDeTexto,
   compasVacio,
   lineas,
-  mismaNota,
-  NOMBRE_TIPO,
   nuevoId,
   preferidosDeTipo,
-  raices,
-  raizCmb,
   raizWeb,
   TIPO_DE_GRUPO,
-  TIPOS,
   gradoCmb,
   type CeldaCmb,
   type Cmb,
@@ -57,6 +53,7 @@ export function iniciarFicha() {
   let editando = false;
   let seleccion: { compas: number; celda: number } | null = null;
   let manual = false; // editor de trastes a mano abierto
+  let masOpciones = false; // «Compás» del panel desplegado
   const historial: string[] = [];
   let ultimo = JSON.stringify(cancion);
   let diagramas = leerJSON<boolean>('repertorio:diagramas') ?? true;
@@ -175,6 +172,7 @@ export function iniciarFicha() {
   /** Pone una forma (por grados) en una celda y quita los trastes a mano. */
   function fijarForma(celda: CeldaCmb, grados: GradosCuerdas, indice: number, posicion = 0) {
     delete celda.editFrets;
+    delete celda.calidad;
     const arriba = gradoSuperior(grados);
     celda.vf = { v: grados.map((g) => (g ? gradoCmb(g) : null)), p: posicion };
     celda.interval = arriba ? gradoCmb(arriba) : null;
@@ -242,11 +240,17 @@ export function iniciarFicha() {
     const c = cmb();
     if (!c || c.bars.length === 0) {
       zonaCifrado.innerHTML = editando
-        ? '<p class="suave">Sin cifrado todavía.</p><button type="button" class="boton principal" data-accion="crear-cifrado">Crear cifrado</button>'
+        ? `<p class="suave">Sin cifrado todavía.</p><div class="barra-cifrado">
+            <button type="button" class="boton principal" data-accion="escribir">Escribir progresión</button>
+            <button type="button" class="boton" data-accion="crear-cifrado">Empezar con cuatro compases de Cmaj7</button></div>`
         : '<p class="suave">Sin cifrado todavía.</p>';
       return;
     }
-    zonaCifrado.innerHTML = htmlCifrado(c, { diagramas: diagramas || editando, editando, seleccion, personales });
+    const escribir = editando
+      ? `<div class="barra-cifrado"><button type="button" class="boton principal" data-accion="escribir">Escribir progresión</button>
+          <span class="suave">o pulsa un acorde para cambiarlo.</span></div>`
+      : '';
+    zonaCifrado.innerHTML = escribir + htmlCifrado(c, { diagramas: diagramas || editando, editando, seleccion, personales });
   }
 
   function pintarResto() {
@@ -331,16 +335,14 @@ export function iniciarFicha() {
     }
     const c = cmb()!;
     const { compas: i, celda: j } = seleccion;
-    const { forma, simbolo } = analizarCelda(celda, c, personales);
+    const { forma } = analizarCelda(celda, c, personales);
+    const texto = textoDeCelda(celda, personales, c.halfDimSymbol);
     const grados = gradosCelda(celda);
     const formas = catalogo(celda.type);
     const arriba = gradoSuperior(grados);
     const conNota = formas.filter((f) => gradoSuperior(f.grados) === arriba);
     const pos = conNota.findIndex((f) => claveForma(f.grados) === claveForma(grados));
     const aMano = Boolean(celda.editFrets);
-    // Las doce raíces, respetando cómo está escrita la del acorde (C# aunque el cifrado prefiera bemoles).
-    const raizActual = raizWeb(celda.root);
-    const listaRaices = raices(c.spellingPreference).map((r) => (mismaNota(r, raizActual) ? raizActual : r));
     const total = c.bars.length;
 
     panel.hidden = false;
@@ -354,15 +356,9 @@ export function iniciarFicha() {
       <div class="vista">
         <div>${forma ? diagramaSVG({ trastes: forma.trastes, grados: forma.grados }) : ''}</div>
         <div>
-          <p class="simbolo-grande">${esc(simbolo)}</p>
-          <div class="fila">
-            <label>Raíz <select data-campo="raiz">${listaRaices
-              .map((r) => `<option ${r === raizActual ? 'selected' : ''}>${r}</option>`)
-              .join('')}</select></label>
-            <label>Calidad <select data-campo="tipo">${TIPOS.map(
-              (t) => `<option value="${t}" ${t === celda.type ? 'selected' : ''}>${NOMBRE_TIPO[t]}</option>`,
-            ).join('')}</select></label>
-          </div>
+          <label class="campo-acorde">Acorde
+            <input data-campo="acorde" value="${esc(texto)}" placeholder="G7b9" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-describedby="ayuda-acorde" /></label>
+          <p class="suave ayuda-acorde" id="ayuda-acorde" data-ayuda-acorde>Escríbelo y pulsa Intro para pasar al siguiente.</p>
           <div class="fila">
             <span class="paso" title="Nota de la melodía (la más aguda)">Melodía
               <button type="button" class="boton" data-accion="melodia-bajar" aria-label="Bajar nota de la melodía">▼</button>
@@ -384,15 +380,12 @@ export function iniciarFicha() {
         </div>
       </div>
       <div data-editor-mano ${manual ? '' : 'hidden'}></div>
-      <fieldset>
-        <legend>Acorde</legend>
+      <details data-mas ${masOpciones ? 'open' : ''}>
+        <summary>Añadir, quitar y marcas del compás</summary>
         <div class="fila">
           <button type="button" class="boton" data-accion="celda-mas">+ Acorde en el compás</button>
           <button type="button" class="boton peligro" data-accion="celda-menos" ${compas.cells.length < 2 ? 'disabled' : ''}>Quitar acorde</button>
         </div>
-      </fieldset>
-      <fieldset>
-        <legend>Compás</legend>
         <div class="fila">
           <button type="button" class="boton" data-accion="compas-mas">+ Compás después</button>
           <button type="button" class="boton" data-accion="compas-antes">+ Compás antes</button>
@@ -413,7 +406,7 @@ export function iniciarFicha() {
           <label class="casilla"><input type="checkbox" data-campo="rep-fin" ${compas.repeatEnd ? 'checked' : ''} /> Fin de repetición</label>
           <label class="casilla"><input type="checkbox" data-campo="salto" ${esInicioDeLinea(i) ? 'checked' : ''} ${i === 0 ? 'disabled' : ''} /> Empieza línea</label>
         </div>
-      </fieldset>`;
+      </details>`;
 
     if (manual) {
       const raiz = raizWeb(celda.root);
@@ -425,6 +418,7 @@ export function iniciarFicha() {
         alCambiar: (trastes, g) =>
           cambiar(() => {
             const cel = celdaSel()!;
+            delete cel.calidad;
             cel.editFrets = trastes.map((t) => (t === 'x' ? null : t));
             const sup = gradoSuperior(g.map((x) => x || null));
             cel.interval = sup ? gradoCmb(sup) : null;
@@ -465,9 +459,6 @@ export function iniciarFicha() {
           <label>Semidisminuido <select data-meta-campo="semidisminuido">
             <option value="o" ${c.halfDimSymbol === 'o' ? 'selected' : ''}>Cø7</option>
             <option value="m7b5" ${c.halfDimSymbol !== 'o' ? 'selected' : ''}>Cm7(b5)</option></select></label>
-          <label>Alteraciones <select data-meta-campo="ortografia">
-            <option value="flat" ${c.spellingPreference !== 'sharp' ? 'selected' : ''}>Bemoles (Bb)</option>
-            <option value="sharp" ${c.spellingPreference === 'sharp' ? 'selected' : ''}>Sostenidos (A#)</option></select></label>
         </div>
         <div class="casillas">
           <label class="casilla"><input type="checkbox" data-meta-campo="saltos" ${c.lineBreaksExplicit ? 'checked' : ''} /> Saltos de línea a mano</label>
@@ -547,9 +538,6 @@ export function iniciarFicha() {
       case 'semidisminuido':
         if (c) c.halfDimSymbol = t;
         break;
-      case 'ortografia':
-        if (c) c.spellingPreference = t;
-        break;
       case 'saltos':
         if (c) {
           if (v) marcarSaltos(c);
@@ -583,29 +571,98 @@ export function iniciarFicha() {
 
   // --- Panel del acorde -------------------------------------------------------
 
+  /** Cambia el acorde elegido por el escrito en el panel. Falso si no se entiende. */
+  function escribirAcorde(campo: HTMLInputElement): boolean {
+    const nueva = cambiarCelda(cmb()!, celdaSel()!, campo.value, personales);
+    campo.setAttribute('aria-invalid', String(!nueva));
+    if (!nueva) {
+      const ayuda = panel.querySelector<HTMLElement>('[data-ayuda-acorde]')!;
+      ayuda.classList.add('errores');
+      ayuda.textContent = `No entiendo «${campo.value.trim()}». Escribe un solo acorde: Dm7, G7b9, Cmaj7, Aø7, C/E…`;
+      return false;
+    }
+    // Al repintar, el campo desaparece: que su «change» no vuelva a entrar por aquí.
+    delete campo.dataset.campo;
+    manual = false;
+    cambiar(() => (compasSel()!.cells[seleccion!.celda] = nueva));
+    return true;
+  }
+
+  // Intro: guarda el acorde y pasa al siguiente, con el campo listo para escribir.
+  panel.addEventListener('keydown', (e) => {
+    const campo = e.target as HTMLInputElement;
+    if (e.key !== 'Enter' || campo.dataset.campo !== 'acorde') return;
+    e.preventDefault();
+    if (!escribirAcorde(campo)) return;
+    accionPanel('siguiente');
+    panel.querySelector<HTMLInputElement>('[data-campo="acorde"]')?.select();
+  });
+
+  // Con un acorde a medio escribir, pulsar un botón u otro acorde lo guarda primero. Guardar
+  // repinta, y el botón pulsado desaparecería antes del clic: por eso se retiene el foco al
+  // apretar y, ya guardado, se pulsa el botón nuevo que ocupa su lugar.
+  const acordePendiente = () => {
+    const campo = panel.hidden ? null : panel.querySelector<HTMLInputElement>('[data-campo="acorde"]');
+    return campo && campo.value !== campo.defaultValue ? campo : null;
+  };
+  const SIN_GUARDAR = ['cerrar', 'terminar', 'deshacer'];
+  document.addEventListener(
+    'mousedown',
+    (e) => {
+      if (acordePendiente() && (e.target as Element).closest('button')) e.preventDefault();
+    },
+    true,
+  );
+  document.addEventListener(
+    'click',
+    (e) => {
+      const boton = (e.target as Element).closest<HTMLButtonElement>('button');
+      const campo = boton && acordePendiente();
+      if (!campo) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const { accion, audio, compas, celda } = boton.dataset;
+      if (!escribirAcorde(campo)) {
+        // No se entiende: se queda a la vista, salvo que se esté saliendo o deshaciendo.
+        if (!accion || !SIN_GUARDAR.includes(accion)) return;
+        campo.value = campo.defaultValue;
+      }
+      const igual = accion
+        ? `[data-accion="${accion}"]`
+        : audio
+          ? `[data-audio="${audio}"]`
+          : `.celda[data-compas="${compas}"][data-celda="${celda}"]`;
+      const nuevo = boton.isConnected ? boton : document.querySelector<HTMLButtonElement>(igual);
+      nuevo?.click();
+    },
+    true,
+  );
+
+  panel.addEventListener(
+    'toggle',
+    (e) => {
+      if ((e.target as Element).matches('[data-mas]')) masOpciones = (e.target as HTMLDetailsElement).open;
+    },
+    true,
+  );
+
+  /** Si el panel o la cabecera tapan el acorde elegido, desplaza la página para que se vea. */
+  function mostrarSeleccion() {
+    const celda = zonaCifrado.querySelector('.celda.sel');
+    if (!celda || panel.hidden) return;
+    const { top, bottom } = celda.getBoundingClientRect();
+    const cabeceraAlto = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+    if (top < cabeceraAlto || bottom > panel.getBoundingClientRect().top) celda.scrollIntoView({ block: 'start' });
+  }
+
   panel.addEventListener('change', (e) => {
     const el = e.target as HTMLInputElement | HTMLSelectElement;
     const campo = el.dataset.campo;
     if (!campo) return;
+    if (campo === 'acorde') return void escribirAcorde(el as HTMLInputElement);
     cambiar(() => {
-      const celda = celdaSel()!;
       const compas = compasSel()!;
       switch (campo) {
-        case 'raiz': {
-          // La forma (en grados) se mantiene; los trastes a mano se mueven con la raíz.
-          const g = gradosCelda(celda);
-          celda.root = raizCmb(el.value);
-          if (celda.editFrets) fijarForma(celda, g, celda.comboIndex ?? 0);
-          break;
-        }
-        case 'tipo': {
-          const arriba = gradoSuperior(gradosCelda(celda));
-          celda.type = el.value;
-          const formas = catalogo(el.value);
-          const i = Math.max(0, formas.findIndex((f) => gradoSuperior(f.grados) === arriba));
-          if (formas[i]) fijarForma(celda, formas[i].grados, 0);
-          break;
-        }
         case 'seccion':
           compas.section = el.value.trim() || null;
           break;
@@ -648,7 +705,8 @@ export function iniciarFicha() {
         const k = todas.findIndex((x) => x.compas === sel.compas && x.celda === sel.celda) + (accion === 'anterior' ? -1 : 1);
         if (todas[k]) seleccion = todas[k];
         manual = false;
-        return pintar();
+        pintar();
+        return mostrarSeleccion();
       }
       case 'cerrar':
         seleccion = null;
@@ -721,6 +779,93 @@ export function iniciarFicha() {
     }
   }
 
+  // --- Escribir la progresión como texto ------------------------------------------
+
+  const dialogo = $<HTMLDialogElement>('[data-dialogo-texto]');
+  const areaTexto = $<HTMLTextAreaElement>('[data-texto-cifrado]');
+  const vistaTexto = $('[data-vista-texto]');
+  const erroresTexto = $('[data-errores-texto]');
+  const resumenTexto = $('[data-resumen-texto]');
+  let textoInicial = '';
+
+  /** Cifrado nuevo, con el tempo y el compás de la ficha. */
+  function cifradoNuevo(): Cmb {
+    const nuevo = cmbNuevo(cancion.titulo, cancion.autor);
+    if (cancion.tempo) nuevo.tempoBpm = cancion.tempo;
+    if (cancion.compas && compasDeTexto(cancion.compas)) {
+      nuevo.timeSigLabel = cancion.compas;
+      nuevo.bars[0].timeSig = compasDeTexto(cancion.compas);
+    }
+    return nuevo;
+  }
+
+  /** Lee lo escrito y pinta la vista previa; si hay errores, deja la última válida. */
+  function leerTextoCifrado(): Cmb | null {
+    const vacio = !cmb()?.bars.length;
+    const { cmb: leido, errores, nuevos } = aplicarTexto(cmb() ?? { ...cifradoNuevo(), bars: [] }, areaTexto.value, personales);
+    // Con el cuadro recién abierto y vacío no se riñe a nadie.
+    erroresTexto.innerHTML = areaTexto.value.trim() ? errores.map((m) => `<li>${esc(m)}</li>`).join('') : '';
+    vistaTexto.classList.toggle('antigua', !leido);
+    if (!leido) {
+      resumenTexto.textContent = '';
+      if (!areaTexto.value.trim()) vistaTexto.innerHTML = '';
+      return null;
+    }
+    const n = leido.bars.length;
+    const conservan = vacio ? '' : nuevos ? '; los demás conservan su digitación' : '; todos conservan su digitación';
+    resumenTexto.textContent =
+      `${n} ${n === 1 ? 'compás' : 'compases'} · ` +
+      `${nuevos === 0 ? 'ningún acorde nuevo' : nuevos === 1 ? '1 acorde nuevo' : `${nuevos} acordes nuevos`}${conservan}`;
+    vistaTexto.innerHTML = htmlCifrado(leido, { diagramas: false, editando: false, seleccion: null, personales });
+    return leido;
+  }
+
+  function abrirTexto() {
+    textoInicial = cmb() ? textoDeCmb(cmb()!, personales) : '';
+    areaTexto.value = textoInicial;
+    vistaTexto.innerHTML = '';
+    leerTextoCifrado();
+    dialogo.showModal();
+    areaTexto.focus();
+    areaTexto.setSelectionRange(0, 0);
+    areaTexto.scrollTop = 0;
+  }
+
+  const descartarTexto = () => areaTexto.value === textoInicial || confirm('¿Cerrar sin aplicar lo que has escrito?');
+
+  areaTexto.addEventListener('input', leerTextoCifrado);
+  // Escape cierra el cuadro: que no se lleve por delante lo escrito.
+  dialogo.addEventListener('cancel', (e) => {
+    if (!descartarTexto()) e.preventDefault();
+  });
+  dialogo.addEventListener('click', (e) => {
+    const boton = (e.target as Element).closest<HTMLButtonElement>('button');
+    if (!boton) return;
+    if (boton.hasAttribute('data-cancelar-texto')) {
+      if (descartarTexto()) dialogo.close();
+    } else if (boton.dataset.signo) {
+      // Los signos que cuesta encontrar en el teclado del móvil. «·» marca dónde queda el cursor.
+      const [antes, despues = ''] = boton.dataset.signo.split('·');
+      const { selectionStart: desde, selectionEnd: hasta } = areaTexto;
+      areaTexto.setRangeText(antes + despues, desde, hasta, 'end');
+      areaTexto.focus();
+      areaTexto.setSelectionRange(desde + antes.length, desde + antes.length);
+      leerTextoCifrado();
+    } else if (boton.hasAttribute('data-aplicar-texto')) {
+      const leido = leerTextoCifrado();
+      if (!leido) {
+        if (!areaTexto.value.trim()) erroresTexto.innerHTML = '<li>Escribe al menos un acorde.</li>';
+        return areaTexto.focus();
+      }
+      dialogo.close();
+      // Sin compás escrito, el primero lleva el de la ficha (como un cifrado nuevo).
+      if (!cmb()?.bars.length) leido.bars[0].timeSig ??= compasDeTexto(leido.timeSigLabel ?? '4/4');
+      seleccion = null;
+      manual = false;
+      cambiar(() => (cancion.cifrado = leido), true);
+    }
+  });
+
   // --- Acciones generales -----------------------------------------------------
 
   async function accionGeneral(accion: string) {
@@ -744,15 +889,11 @@ export function iniciarFicha() {
         return pintar();
       case 'deshacer':
         return deshacer();
+      case 'escribir':
+        return abrirTexto();
       case 'crear-cifrado':
         return cambiar(() => {
-          const nuevo = cmbNuevo(cancion.titulo, cancion.autor);
-          if (cancion.tempo) nuevo.tempoBpm = cancion.tempo;
-          if (cancion.compas && compasDeTexto(cancion.compas)) {
-            nuevo.timeSigLabel = cancion.compas;
-            nuevo.bars[0].timeSig = compasDeTexto(cancion.compas);
-          }
-          cancion.cifrado = nuevo;
+          cancion.cifrado = cifradoNuevo();
           seleccion = { compas: 0, celda: 0 };
         }, true);
       case 'exportar': {
@@ -805,6 +946,7 @@ export function iniciarFicha() {
       seleccion = pos;
       manual = false;
       pintar();
+      mostrarSeleccion();
     } else {
       menuDe(celda, pos);
     }

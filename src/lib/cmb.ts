@@ -8,19 +8,11 @@
 //   editFrets  trastes puestos a mano, de 6ª a 1ª (null = apagada)
 // Los campos que esta web no usa se conservan tal cual al editar y exportar.
 import { catalogoFormas, gradoSuperior, gradosDeTrastes, trastesDeGrados, type Forma, type GradosCuerdas } from './formas.ts';
-import { formatNota, notaDeGrado, parseGrado, parseNota, pitchClass } from './teoria.ts';
+import { formatNota, notaDeGrado, parseGrado, parseNota } from './teoria.ts';
 import type { Traste } from './voicings.ts';
 
-export const TIPOS = ['Major', 'Minor', 'Dominant', 'Half-Diminished', 'Diminished'] as const;
-export type Tipo = (typeof TIPOS)[number];
-
-export const NOMBRE_TIPO: Record<Tipo, string> = {
-  Major: 'Mayor',
-  Minor: 'Menor',
-  Dominant: 'Dominante',
-  'Half-Diminished': 'Semidisminuido',
-  Diminished: 'Disminuido',
-};
+/** Calidades del Builder. Algún archivo importado trae además «Sus». */
+export type Tipo = 'Major' | 'Minor' | 'Dominant' | 'Half-Diminished' | 'Diminished';
 
 export interface CeldaCmb {
   id: number;
@@ -31,6 +23,13 @@ export interface CeldaCmb {
   placeholder?: boolean;
   vf?: { v: (string | null)[]; p: number };
   editFrets?: (number | null)[];
+  /** Escribe el bajo cuando no es la raíz (D/A). */
+  showBass?: boolean;
+  /**
+   * Campo propio de esta web: la calidad tal como se escribió («7alt»), solo si la forma
+   * por sí sola daría otro nombre. Se borra al cambiar la forma. '' es la tríada mayor.
+   */
+  calidad?: string;
   [campo: string]: unknown;
 }
 
@@ -88,13 +87,6 @@ export const raizCmb = (nota: string) => nota.replace(/#/g, '♯').replace(/b/g,
 export const gradoWeb = (g: string) => g.trim().replace(/^°7$/, 'bb7').replace(/♭/g, 'b').replace(/♯/g, '#');
 /** Grado de la web → notación del archivo: "bb7" → "°7". */
 export const gradoCmb = (g: string) => (g === 'bb7' ? '°7' : g);
-
-/** Las doce raíces según la preferencia de ortografía del cifrado. */
-export function raices(preferencia = 'flat'): string[] {
-  return preferencia === 'sharp'
-    ? ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-    : ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-}
 
 // --- Validación ---------------------------------------------------------------
 
@@ -203,7 +195,7 @@ export function formaDeCelda(celda: CeldaCmb, personales: Forma[] = []): FormaCe
 }
 
 /** Clases de altura (respecto a la raíz) presentes en una forma. */
-function semitonosPresentes(grados: readonly string[]): Set<number> {
+export function semitonosPresentes(grados: readonly string[]): Set<number> {
   const set = new Set<number>();
   for (const g of grados) {
     if (!g) continue;
@@ -277,9 +269,15 @@ export function simboloCelda(celda: CeldaCmb, grados: readonly string[] = [], se
     case 'Diminished':
       calidad = '°7';
       break;
+    case 'Sus':
+      // Suspendidos de archivos importados: la forma no siempre trae la 4.
+      if (tiene(10)) calidad = `${tiene(9) ? '13' : tiene(2) ? '9' : '7'}sus4`;
+      else calidad = tiene(2) && !tiene(5) ? 'sus2' : 'sus4';
+      break;
     default:
       calidad = ` ${celda.type}`;
   }
+  if (typeof celda.calidad === 'string') calidad = celda.calidad;
   // Bajo distinto de la raíz, si el cifrado lo pide (D/A, E7/G#).
   const bajo = grados.find(Boolean);
   const conBajo = celda.showBass === true && bajo && bajo !== '1' ? `/${formatNota(notaDeGrado(raiz, bajo))}` : '';
@@ -304,6 +302,8 @@ export function grupoDeCelda(celda: CeldaCmb, grados: readonly string[] = []): s
       return 'm7b5';
     case 'Diminished':
       return 'dim7';
+    case 'Sus':
+      return 'sus';
     default:
       return null;
   }
@@ -417,12 +417,3 @@ export function tiemposPorCompas(cmb: Cmb): number[] {
     return actual;
   });
 }
-
-/** ¿Misma clase de altura? (para casar raíces escritas con ♯ o ♭). */
-export const mismaNota = (a: string, b: string) => {
-  try {
-    return pitchClass(parseNota(raizWeb(a))) === pitchClass(parseNota(raizWeb(b)));
-  } catch {
-    return false;
-  }
-};

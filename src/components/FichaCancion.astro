@@ -22,6 +22,18 @@ const voicings = porOrden(await getCollection('acordes')).map(({ id, data }) => 
   trastes: data.trastes,
   grados: data.grados,
 }));
+// Botones del cuadro «Escribir progresión»: texto, ayuda y lo que insertan (· = cursor).
+const SIGNOS = [
+  ['|', 'Barra de compás'],
+  ['%', 'Repetir el compás anterior'],
+  ['[ ]', 'Sección', '[·] '],
+  ['|:', 'Inicio de repetición'],
+  [':|', 'Fin de repetición'],
+  ['1.', 'Primera vez'],
+  ['2.', 'Segunda vez'],
+  ['ø', 'Semidisminuido', 'ø'],
+  ['°', 'Disminuido', '°'],
+];
 // JSON dentro de <script>: se escapa "<" para que ningún texto pueda cerrar la etiqueta.
 const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u003c');
 ---
@@ -69,6 +81,36 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
   <a data-menu-capas href={ruta('estudio/capas')} data-base={ruta('estudio/capas')}>Mástil por capas</a>
   <a data-menu-arpegio href={ruta('estudio/arpegios')} data-base={ruta('estudio/arpegios')}>Arpegio</a>
 </div>
+
+<dialog class="dialogo dialogo-texto" data-dialogo-texto aria-labelledby="titulo-texto">
+  <h2 id="titulo-texto">Escribir progresión</h2>
+  <label for="texto-cifrado">Compases separados por |; cada renglón es una línea del cifrado</label>
+  <textarea id="texto-cifrado" data-texto-cifrado rows="8" placeholder={'[A] Cm7 | F7 | Bbmaj7 | Ebmaj7\nAø7 | D7b13 | Gm6 | %'}
+    autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+  <div class="signos" role="group" aria-label="Insertar signo">
+    {SIGNOS.map(([texto, ayuda, signo]) => (
+      <button type="button" class="boton" data-signo={signo ?? ` ${texto} `} title={ayuda} aria-label={ayuda}>{texto}</button>
+    ))}
+  </div>
+  <details class="ayuda-texto">
+    <summary>Cómo se escribe</summary>
+    <ul>
+      <li><code>Dm7 G7 | Cmaj7</code> — dos acordes en el primer compás y uno en el segundo.</li>
+      <li><code>%</code> repite el compás anterior; <code>NC</code> es un compás sin acorde.</li>
+      <li><code>[A]</code> abre una sección: <code>[Puente]</code>, <code>[Coda]</code>…</li>
+      <li><code>|: … :|</code> repetición; <code>1.</code> y <code>2.</code>, primera y segunda vez.</li>
+      <li><code>3/4</code> delante de los acordes cambia el compás.</li>
+      <li>Acordes: <code>C6/9</code>, <code>Cmaj7</code>, <code>Cm7</code> o <code>C-7</code>, <code>C7b9</code>, <code>C7alt</code>, <code>C7sus4</code>, <code>Cø7</code> o <code>Cm7b5</code>, <code>C°7</code> o <code>Cdim7</code>, <code>C/E</code>.</li>
+    </ul>
+  </details>
+  <ul class="errores" data-errores-texto aria-live="polite"></ul>
+  <div class="vista-texto" data-vista-texto inert></div>
+  <p class="suave resumen-texto" data-resumen-texto></p>
+  <div class="acciones">
+    <button type="button" class="boton" data-cancelar-texto>Cancelar</button>
+    <button type="button" class="boton principal" data-aplicar-texto>Aplicar</button>
+  </div>
+</dialog>
 
 <script type="application/json" id="datos-ficha" set:html={datos} />
 
@@ -430,13 +472,6 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
   .panel .fila > label {
     flex: 1 1 7rem;
   }
-  /* La raíz cabe en poco («F#»); la calidad necesita sitio para «Semidisminuido». */
-  .panel .fila > label:has([data-campo='raiz']) {
-    flex: 0 1 5.5rem;
-  }
-  .panel .fila > label:has([data-campo='tipo']) {
-    flex: 1 1 11rem;
-  }
   /* En el móvil y en pantallas bajas, el panel deja ver más cifrado por encima. */
   @media (max-width: 40rem), (max-height: 50rem) {
     .panel {
@@ -466,20 +501,91 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
     align-items: start;
     margin-top: 0.85rem;
   }
-  .panel .vista .simbolo-grande {
-    font-size: 2rem;
-    font-weight: 800;
-    margin: 0;
-  }
-  .panel fieldset {
-    margin: 1rem 0 0;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--borde);
-    border-radius: 0.5rem;
-  }
-  .panel legend {
+  .panel .campo-acorde input {
+    max-width: 16rem;
+    font-size: 1.6rem;
     font-weight: 700;
+  }
+  .panel .ayuda-acorde {
+    margin: 0.3rem 0 0;
     font-size: 0.85rem;
+  }
+  .panel .errores,
+  .dialogo-texto .errores {
+    color: var(--mal);
+    font-weight: 600;
+  }
+  .panel details {
+    margin-top: 1rem;
+  }
+  .panel summary,
+  .dialogo-texto summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  /* Escribir la progresión como texto */
+  .barra-cifrado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin: 0 0 1rem;
+  }
+  .cifrado .celda {
+    scroll-margin-top: calc(var(--cabecera-alto) + 2.5rem);
+  }
+  .dialogo-texto {
+    width: min(60rem, calc(100vw - 2rem));
+  }
+  .dialogo-texto textarea {
+    font-family: ui-monospace, Consolas, Menlo, monospace;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .dialogo-texto .signos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.5rem 0 0.75rem;
+  }
+  .dialogo-texto .signos .boton {
+    min-width: 2.6rem;
+    padding-inline: 0.6rem;
+  }
+  .ayuda-texto ul {
+    margin: 0.5rem 0 0;
+    padding-left: 1.25rem;
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+  .dialogo-texto .errores {
+    margin: 0.75rem 0 0;
+    padding-left: 1.25rem;
+  }
+  .dialogo-texto .errores:empty {
+    display: none;
+  }
+  .vista-texto {
+    margin-top: 1rem;
+  }
+  .vista-texto.antigua {
+    opacity: 0.4;
+  }
+  .vista-texto .celda .simbolo {
+    font-size: 1.05rem;
+    border-bottom: 0;
+  }
+  .resumen-texto {
+    margin: 0.75rem 0 0;
+    font-size: 0.85rem;
+  }
+  .dialogo-texto .acciones {
+    position: sticky;
+    bottom: -1.5rem;
+    margin-bottom: -1.5rem;
+    padding: 0.75rem 0 1.5rem;
+    background: var(--superficie);
   }
   @media (max-width: 40rem) {
     .panel {

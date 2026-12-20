@@ -142,10 +142,51 @@ export const CONJUNTOS: Record<string, string[][]> = {
     ['1', 'b3', 'bb7', '1'],
     ['1', 'bb7', 'b3'],
   ],
+  // Suspendidos de archivos importados (al escribir un sus se usa Major o Dominant).
+  Sus: [
+    ['1', '4', '5', 'b7'],
+    ['1', '4', 'b7', '2'],
+    ['1', '4', 'b7', '6'],
+    ['1', 'b7', '2', '6'],
+    ['1', '4', '5', '1'],
+  ],
+};
+
+/**
+ * Colores menos habituales. Van aparte, al final del catálogo, para no cambiar el número
+ * de orden (`comboIndex`) que las formas de CONJUNTOS tienen en los archivos ya guardados.
+ */
+const CONJUNTOS_EXTRA: Record<string, string[][]> = {
+  Major: [
+    ['1', '4', '5', '1'],
+    ['1', '2', '5', '1'],
+    ['1', '3', '5', '2'],
+    ['1', '3', '#5', '1'],
+    ['1', '3', '#5', '7'],
+    ['1', '3', '7', '#4'],
+  ],
+  Minor: [
+    ['1', 'b3', '5', '2'],
+    ['1', 'b3', '6', '2'],
+  ],
+  Dominant: [
+    ['1', '3', 'b7', '#4'],
+    ['1', '4', 'b7', '2'],
+    ['1', '4', 'b7', '6'],
+    ['1', '3', 'b7', '2', '#4'],
+    ['1', '3', 'b7', 'b2', '#4'],
+    ['1', '3', 'b7', 'b2', 'b6'],
+    ['1', '3', 'b7', '#2', 'b6'],
+  ],
 };
 
 /** Juegos de cuerdas (0 = 6ª … 5 = 1ª): la primera lleva el bajo. */
 const JUEGOS: Record<number, number[][]> = {
+  5: [
+    [0, 2, 3, 4, 5],
+    [0, 1, 2, 3, 4],
+    [1, 2, 3, 4, 5],
+  ],
   4: [
     [0, 1, 2, 3],
     [1, 2, 3, 4],
@@ -173,11 +214,52 @@ export interface Forma {
   nombre?: string;
 }
 
+/** Dedos que pide una forma: el traste más bajo cuenta como uno (cejilla). */
+function dedos(trastes: readonly Traste[]): number {
+  const pisados = trastes.filter((t): t is number => t !== 'x');
+  const minimo = Math.min(...pisados);
+  return 1 + pisados.filter((t) => t > minimo).length;
+}
+
+/** Ya calculadas: al escribir un cifrado se piden las mismas en cada pulsación. */
+const generadasAntes = new Map<string, GradosCuerdas[]>();
+
+/**
+ * Todas las formas tocables de unos conjuntos de 3 a 5 notas; la primera nota de cada
+ * conjunto va en el bajo. Salen primero las del bajo en 6ª, luego 5ª y 4ª, y en cada una
+ * las de más notas antes.
+ */
+export function generarFormas(conjuntos: readonly string[][]): GradosCuerdas[] {
+  const id = JSON.stringify(conjuntos);
+  const hechas = generadasAntes.get(id);
+  if (hechas) return hechas;
+  const generadas: { grados: GradosCuerdas; orden: number }[] = [];
+  for (const conjunto of conjuntos) {
+    const [bajo, ...resto] = conjunto;
+    for (const juego of JUEGOS[conjunto.length] ?? []) {
+      for (const p of permutaciones(resto)) {
+        const grados: GradosCuerdas = [null, null, null, null, null, null];
+        grados[juego[0]] = bajo;
+        juego.slice(1).forEach((c, i) => (grados[c] = p[i]));
+        // Se mide sobre C; la apertura no depende de la raíz salvo por la octava elegida.
+        const trastes = trastesDeGrados('C', grados);
+        const alt = trastesDeGrados('F#', grados);
+        if (!trastes || !alt || Math.min(apertura(trastes), apertura(alt)) > 3) continue;
+        if (conjunto.length > 4 && dedos(trastes) > 4) continue;
+        generadas.push({ grados, orden: juego[0] * 10 + (4 - conjunto.length) });
+      }
+    }
+  }
+  const formas = generadas.sort((a, b) => a.orden - b.orden).map((g) => g.grados);
+  generadasAntes.set(id, formas);
+  return formas;
+}
+
 const clave = (g: GradosCuerdas) => g.map((x) => x ?? '-').join(' ');
 
 /**
  * Formas de una calidad, como grados por cuerda (independientes de la raíz).
- * Primero las personales, después las generadas (raíz en el bajo, 3 o 4 notas,
+ * Primero las personales, después las generadas (raíz en el bajo, de 3 a 5 notas,
  * cabe en una mano: apertura máxima de 3 trastes).
  */
 export function catalogoFormas(tipo: string, personales: Forma[] = []): Forma[] {
@@ -191,25 +273,8 @@ export function catalogoFormas(tipo: string, personales: Forma[] = []): Forma[] 
   };
   personales.forEach(añadir);
 
-  const generadas: { forma: Forma; orden: number }[] = [];
-  for (const conjunto of CONJUNTOS[tipo] ?? []) {
-    const [bajo, ...resto] = conjunto;
-    for (const juego of JUEGOS[conjunto.length] ?? []) {
-      for (const p of permutaciones(resto)) {
-        const grados: GradosCuerdas = [null, null, null, null, null, null];
-        grados[juego[0]] = bajo;
-        juego.slice(1).forEach((c, i) => (grados[c] = p[i]));
-        // Se mide sobre C; la apertura no depende de la raíz salvo por la octava elegida.
-        const trastes = trastesDeGrados('C', grados) ?? null;
-        const alt = trastesDeGrados('F#', grados) ?? null;
-        if (!trastes || !alt || Math.min(apertura(trastes), apertura(alt)) > 3) continue;
-        generadas.push({ forma: { grados }, orden: juego[0] * 10 + (4 - conjunto.length) });
-      }
-    }
-  }
-  // Formas con el bajo en 6ª primero, luego 5ª y 4ª; las de 4 notas antes que las de 3.
-  generadas.sort((a, b) => a.orden - b.orden);
-  generadas.forEach((g) => añadir(g.forma));
+  generarFormas(CONJUNTOS[tipo] ?? []).forEach((grados) => añadir({ grados }));
+  generarFormas(CONJUNTOS_EXTRA[tipo] ?? []).forEach((grados) => añadir({ grados }));
   return res;
 }
 

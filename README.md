@@ -44,9 +44,18 @@ Acordes y Repertorio tienen un botón **Editar**. Lo editado se guarda en el nav
 - **Repertorio → + Canción nueva / Importar .cmb.json** crea canciones que viven solo en el navegador
   hasta que las pases al repositorio (un `.md` copiado de la plantilla y su `.cmb.json`).
 
-En el cifrado, cada acorde se edita como en el Builder: raíz, calidad, nota de la melodía (▼▲) y forma
-(◀▶, empezando por tus voicings de la sección Acordes), o trastes a mano. También secciones,
-repeticiones, finales, cambios de compás y saltos de línea.
+En una canción, **Editar → Escribir progresión** abre el cifrado como texto, con vista previa:
+
+```text
+[A] Cm7 | F7 | Bbmaj7 | %
+[B] |: Am7 D7 | 1. Gmaj7 :| 2. 3/4 Gm6
+```
+
+Cada renglón es una línea del cifrado; `%` repite el compás anterior y `NC` es un compás sin acorde.
+Los acordes que no cambian conservan su digitación y los nuevos reciben una. Para un solo acorde, púlsalo
+y escríbelo en el panel (Intro pasa al siguiente); ahí se eligen también la nota de la melodía (▼▲) y la
+forma (◀▶, empezando por tus voicings de la sección Acordes), o los trastes a mano. Las secciones,
+repeticiones, finales, cambios de compás y saltos de línea están en «Añadir, quitar y marcas del compás».
 
 ## Publicar en GitHub Pages
 
