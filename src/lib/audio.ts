@@ -205,20 +205,20 @@ interface RecetaPercusion {
 }
 const PERCUSION: Record<Percusion, RecetaPercusion> = {
   ride: {
-    ruido: { tipo: 'highpass', f: 7000, nivel: 0.055, caida: 0.09 },
-    tono: { onda: 'square', de: 5230, a: 5180, nivel: 0.006, caida: 0.12 },
+    ruido: { tipo: 'highpass', f: 7000, nivel: 0.121, caida: 0.09 },
+    tono: { onda: 'square', de: 5230, a: 5180, nivel: 0.013, caida: 0.12 },
   },
-  charles: { ruido: { tipo: 'highpass', f: 8000, nivel: 0.08, caida: 0.018 } },
-  bombo: { tono: { onda: 'sine', de: 120, a: 52, nivel: 0.2, caida: 0.07 } },
+  charles: { ruido: { tipo: 'highpass', f: 8000, nivel: 0.176, caida: 0.018 } },
+  bombo: { tono: { onda: 'sine', de: 120, a: 52, nivel: 0.44, caida: 0.07 } },
   caja: {
-    ruido: { tipo: 'bandpass', f: 2200, q: 0.6, nivel: 0.13, caida: 0.045 },
-    tono: { onda: 'triangle', de: 230, a: 180, nivel: 0.07, caida: 0.03 },
+    ruido: { tipo: 'bandpass', f: 2200, q: 0.6, nivel: 0.286, caida: 0.045 },
+    tono: { onda: 'triangle', de: 230, a: 180, nivel: 0.154, caida: 0.03 },
   },
   aro: {
-    ruido: { tipo: 'bandpass', f: 2600, q: 3, nivel: 0.13, caida: 0.01 },
-    tono: { onda: 'triangle', de: 900, a: 820, nivel: 0.08, caida: 0.014 },
+    ruido: { tipo: 'bandpass', f: 2600, q: 3, nivel: 0.286, caida: 0.01 },
+    tono: { onda: 'triangle', de: 900, a: 820, nivel: 0.176, caida: 0.014 },
   },
-  escobilla: { ruido: { tipo: 'bandpass', f: 3800, q: 0.5, nivel: 0.07, ataque: 0.06, caida: 0.07 } },
+  escobilla: { ruido: { tipo: 'bandpass', f: 3800, q: 0.5, nivel: 0.154, ataque: 0.06, caida: 0.07 } },
 };
 
 let ruidoBlanco: AudioBuffer | null = null;
@@ -343,12 +343,12 @@ function vozSintetizada(ctx: AudioContext, e: Evento, inicio: number, instrument
     const brillo = ctx.createBiquadFilter();
     brillo.type = 'lowpass';
     brillo.frequency.setValueAtTime(1400, inicio);
-    brillo.frequency.setTargetAtTime(380, inicio + 0.01, 0.12);
+    brillo.frequency.setTargetAtTime(750, inicio + 0.01, 0.15);
     brillo.connect(ganancia);
-    fuentes = [oscilador(ctx, 'sine', f, 1, brillo), oscilador(ctx, 'triangle', f * 2, 0.45, brillo), oscilador(ctx, 'sawtooth', f, 0.28, brillo)];
+    fuentes = [oscilador(ctx, 'sine', f, 0.7, brillo), oscilador(ctx, 'triangle', f * 2, 0.6, brillo), oscilador(ctx, 'sawtooth', f, 0.4, brillo)];
     g.setValueAtTime(0, inicio);
-    g.linearRampToValueAtTime(0.14, inicio + 0.008);
-    g.setTargetAtTime(0.05, inicio + 0.01, 0.35);
+    g.linearRampToValueAtTime(0.3, inicio + 0.008);
+    g.setTargetAtTime(0.12, inicio + 0.01, 0.35);
     g.setTargetAtTime(0, Math.max(inicio + 0.02, final), 0.04);
   } else {
     const f = frecuencia(e.midi);

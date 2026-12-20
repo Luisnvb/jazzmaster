@@ -70,6 +70,9 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
     </label>
     <div class="banda-partes" data-banda-partes hidden>
       <label class="casilla" title="Quítalos para acompañar tú"><input type="checkbox" data-banda="acordes" /> Acordes</label>
+      <label class="control volumen-banda">Volumen de los acordes
+        <input type="range" min="0.2" max="1.6" step="0.1" data-banda="volumenAcordes" />
+      </label>
       <label class="control">Bajo
         <select data-banda="bajo">
           <option value="no">Sin bajo</option>
@@ -88,7 +91,7 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
           <option value="0.72">Marcado</option>
         </select>
       </label>
-      <label class="control volumen-banda">Volumen de la base
+      <label class="control volumen-banda">Volumen de bajo y batería
         <input type="range" min="0.2" max="1.6" step="0.1" data-banda="volumen" />
       </label>
     </div>

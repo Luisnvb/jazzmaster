@@ -111,8 +111,9 @@ export function iniciarFicha() {
     bateria: boolean;
     entrada: boolean;
     volumen: number;
+    volumenAcordes: number;
   }
-  const GRUPO: OpcionesGrupo = { estilo: 'solo', bajo: 'estilo', swing: 'auto', acordes: true, bateria: true, entrada: false, volumen: 1 };
+  const GRUPO: OpcionesGrupo = { estilo: 'solo', bajo: 'estilo', swing: 'auto', acordes: true, bateria: true, entrada: false, volumen: 1, volumenAcordes: 1 };
   const campoBanda = <T extends HTMLInputElement | HTMLSelectElement>(nombre: keyof OpcionesGrupo) =>
     controlesAudio.querySelector<T>(`[data-banda="${nombre}"]`)!;
   const partesBanda = $('[data-banda-partes]');
@@ -125,7 +126,7 @@ export function iniciarFicha() {
       if (!sel.value) sel.value = GRUPO[nombre];
     }
     for (const nombre of ['acordes', 'bateria', 'entrada'] as const) campoBanda<HTMLInputElement>(nombre).checked = guardado[nombre] ?? GRUPO[nombre];
-    campoBanda<HTMLInputElement>('volumen').value = String(Number(guardado.volumen) || GRUPO.volumen);
+    for (const nombre of ['volumen', 'volumenAcordes'] as const) campoBanda<HTMLInputElement>(nombre).value = String(Number(guardado[nombre]) || GRUPO[nombre]);
   }
   const grupo = (): OpcionesGrupo => ({
     estilo: campoBanda('estilo').value,
@@ -135,6 +136,7 @@ export function iniciarFicha() {
     bateria: campoBanda<HTMLInputElement>('bateria').checked,
     entrada: campoBanda<HTMLInputElement>('entrada').checked,
     volumen: Number(campoBanda('volumen').value),
+    volumenAcordes: Number(campoBanda('volumenAcordes').value),
   });
   function mostrarBanda() {
     partesBanda.hidden = grupo().estilo === 'solo';
@@ -1050,8 +1052,9 @@ export function iniciarFicha() {
       // Callar una parte o cambiar el volumen se oye enseguida, sin volver a empezar.
       mezcla: (e) => {
         const g = grupo();
-        // Los samples de guitarra suenan más flojos que los timbres sintetizados.
-        if (e.parte === 'acordes') return !g.acordes ? 0 : instrumento() === 'guitarra' ? 1.8 : 1;
+        // Con grupo, los acordes van por debajo para dejar sitio al bajo y la batería
+        // (los samples de guitarra suenan algo más flojos que los timbres sintetizados).
+        if (e.parte === 'acordes') return g.acordes ? g.volumenAcordes * (instrumento() === 'guitarra' ? 0.8 : 0.45) : 0;
         if (e.parte === 'bajo') return g.bajo === 'no' ? 0 : g.volumen;
         return e.parte === 'bateria' ? (g.bateria ? g.volumen : 0) : 1;
       },
