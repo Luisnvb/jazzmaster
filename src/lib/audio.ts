@@ -1,7 +1,7 @@
 // Reproductor con Web Audio (solo en el navegador). La guitarra usa samples (uno
 // por semitono, E2–E6); el resto de instrumentos y el clic del metrónomo se
 // sintetizan, así que no necesitan archivos.
-import type { Evento } from './secuencias.ts';
+import type { Evento, Percusion } from './secuencias.ts';
 import { archivo } from './rutas.ts';
 import { RANGO_GUITARRA } from './teoria.ts';
 
@@ -195,9 +195,85 @@ function oscilador(ctx: AudioContext, tipo: OscillatorType, f: number, peso: num
   return o;
 }
 
+/**
+ * Batería: ruido filtrado (frecuencia y tipo del filtro, caída en s y nivel) más, si hace
+ * falta, un tono que cae de una frecuencia a otra (el cuerpo del tambor o del plato).
+ */
+interface RecetaPercusion {
+  ruido?: { tipo: BiquadFilterType; f: number; q?: number; nivel: number; ataque?: number; caida: number };
+  tono?: { onda: OscillatorType; de: number; a: number; nivel: number; caida: number };
+}
+const PERCUSION: Record<Percusion, RecetaPercusion> = {
+  ride: {
+    ruido: { tipo: 'highpass', f: 7000, nivel: 0.055, caida: 0.09 },
+    tono: { onda: 'square', de: 5230, a: 5180, nivel: 0.006, caida: 0.12 },
+  },
+  charles: { ruido: { tipo: 'highpass', f: 8000, nivel: 0.08, caida: 0.018 } },
+  bombo: { tono: { onda: 'sine', de: 120, a: 52, nivel: 0.2, caida: 0.07 } },
+  caja: {
+    ruido: { tipo: 'bandpass', f: 2200, q: 0.6, nivel: 0.13, caida: 0.045 },
+    tono: { onda: 'triangle', de: 230, a: 180, nivel: 0.07, caida: 0.03 },
+  },
+  aro: {
+    ruido: { tipo: 'bandpass', f: 2600, q: 3, nivel: 0.13, caida: 0.01 },
+    tono: { onda: 'triangle', de: 900, a: 820, nivel: 0.08, caida: 0.014 },
+  },
+  escobilla: { ruido: { tipo: 'bandpass', f: 3800, q: 0.5, nivel: 0.07, ataque: 0.06, caida: 0.07 } },
+};
+
+let ruidoBlanco: AudioBuffer | null = null;
+function bufferRuido(ctx: AudioContext): AudioBuffer {
+  if (!ruidoBlanco) {
+    ruidoBlanco = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const datos = ruidoBlanco.getChannelData(0);
+    for (let i = 0; i < datos.length; i++) datos[i] = Math.random() * 2 - 1;
+  }
+  return ruidoBlanco;
+}
+
+/** Lo que tarda en apagarse del todo un golpe de batería. */
+const colaPercusion = (p: Percusion) => {
+  const { ruido, tono } = PERCUSION[p];
+  return (ruido?.ataque ?? 0) + Math.max(ruido?.caida ?? 0, tono?.caida ?? 0) * 6;
+};
+
+/** Golpe de batería; devuelve sus fuentes. */
+function vozPercusion(ctx: AudioContext, p: Percusion, inicio: number, ganancia: GainNode): AudioScheduledSourceNode[] {
+  const { ruido, tono } = PERCUSION[p];
+  const fuentes: AudioScheduledSourceNode[] = [];
+  const envolvente = (nivel: number, ataque: number, caida: number) => {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, inicio);
+    g.gain.linearRampToValueAtTime(nivel, inicio + ataque);
+    g.gain.setTargetAtTime(0, inicio + ataque, caida);
+    g.connect(ganancia);
+    return g;
+  };
+  if (ruido) {
+    const fuente = ctx.createBufferSource();
+    fuente.buffer = bufferRuido(ctx);
+    fuente.loop = true;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = ruido.tipo;
+    filtro.frequency.value = ruido.f;
+    filtro.Q.value = ruido.q ?? 0.7;
+    fuente.connect(filtro).connect(envolvente(ruido.nivel, ruido.ataque ?? 0.002, ruido.caida));
+    fuentes.push(fuente);
+  }
+  if (tono) {
+    const o = oscilador(ctx, tono.onda, tono.de, 1, envolvente(tono.nivel, 0.002, tono.caida));
+    o.frequency.setValueAtTime(tono.de, inicio);
+    o.frequency.exponentialRampToValueAtTime(tono.a, inicio + 0.05);
+    fuentes.push(o);
+  }
+  return fuentes;
+}
+
 /** Cuándo deja de sonar una nota sintetizada (con su cola). */
 function finSintetizada(e: Evento, inicio: number, instrumento: Instrumento): number {
   if (e.clic) return inicio + 0.06;
+  if (e.percusion) return inicio + colaPercusion(e.percusion);
+  if (e.parte === 'bajo') return inicio + e.duracion + 0.3;
   const final = inicio + e.duracion;
   const receta = RECETAS[instrumento];
   if (receta) return final + receta.caida * 5;
@@ -250,7 +326,7 @@ function vozSintetizada(ctx: AudioContext, e: Evento, inicio: number, instrument
   const g = ganancia.gain;
   const final = inicio + e.duracion;
   const fin = finSintetizada(e, inicio, instrumento);
-  let fuentes: OscillatorNode[];
+  let fuentes: AudioScheduledSourceNode[];
 
   if (e.clic) {
     // Metrónomo: pitido corto, más agudo en la primera parte del compás.
@@ -258,6 +334,22 @@ function vozSintetizada(ctx: AudioContext, e: Evento, inicio: number, instrument
     g.setValueAtTime(0, inicio);
     g.linearRampToValueAtTime(e.clic === 'fuerte' ? 0.35 : 0.22, inicio + 0.002);
     g.exponentialRampToValueAtTime(0.0001, inicio + 0.05);
+  } else if (e.percusion) {
+    fuentes = vozPercusion(ctx, e.percusion, inicio, ganancia);
+  } else if (e.parte === 'bajo') {
+    // Contrabajo pulsado: la fundamental y unos armónicos que se apagan antes (y que
+    // hacen que se oiga en el altavoz del móvil, que no da los graves).
+    const f = frecuencia(e.midi);
+    const brillo = ctx.createBiquadFilter();
+    brillo.type = 'lowpass';
+    brillo.frequency.setValueAtTime(1400, inicio);
+    brillo.frequency.setTargetAtTime(380, inicio + 0.01, 0.12);
+    brillo.connect(ganancia);
+    fuentes = [oscilador(ctx, 'sine', f, 1, brillo), oscilador(ctx, 'triangle', f * 2, 0.45, brillo), oscilador(ctx, 'sawtooth', f, 0.28, brillo)];
+    g.setValueAtTime(0, inicio);
+    g.linearRampToValueAtTime(0.14, inicio + 0.008);
+    g.setTargetAtTime(0.05, inicio + 0.01, 0.35);
+    g.setTargetAtTime(0, Math.max(inicio + 0.02, final), 0.04);
   } else {
     const f = frecuencia(e.midi);
     const receta = RECETAS[instrumento];
@@ -288,7 +380,9 @@ function vozSintetizada(ctx: AudioContext, e: Evento, inicio: number, instrument
     }
   }
   for (const o of fuentes) {
-    o.start(inicio);
+    // El ruido de la batería empieza cada vez en otro punto, para que los golpes no suenen clavados.
+    if (o instanceof AudioBufferSourceNode) o.start(inicio, Math.random() * 0.5);
+    else o.start(inicio);
     o.stop(fin);
   }
   // Al acabar, se suelta del grafo para que no se acumulen nodos en canciones largas.
@@ -305,6 +399,11 @@ export interface OpcionesTocar {
   duracion?: number;
   /** Seguir a continuación de la vuelta anterior, sin cortar lo que aún suena. */
   encadenar?: boolean;
+  /**
+   * Volumen de cada evento, preguntado al programarlo (como mucho, 1,5 s antes de que suene):
+   * así se puede callar o bajar una parte del grupo mientras suena. 0 = no suena.
+   */
+  mezcla?: (e: Evento) => number;
 }
 
 /** Margen con el que se programa la siguiente vuelta de un bucle. */
@@ -333,7 +432,7 @@ export async function tocar(
   if (ctx.state === 'suspended') await ctx.resume();
   sonando = sonando.filter((v) => v.fin > ctx.currentTime);
 
-  const conSample = (e: Evento) => instrumento === 'guitarra' && !e.clic;
+  const conSample = (e: Evento) => instrumento === 'guitarra' && !e.clic && !e.percusion && e.parte !== 'bajo';
   const notas = await Promise.all(eventos.map((e) => (conSample(e) ? cargar(e.midi) : null)));
   if (miTurno !== turno) return; // otra reproducción empezó mientras cargaba
 
@@ -347,7 +446,10 @@ export async function tocar(
     buffer ? t0 + e.inicio + Math.min(e.duracion, buffer.duration) : finSintetizada(e, t0 + e.inicio, instrumento);
   const fin = pendientes.reduce((m, p) => Math.max(m, finDe(p)), 0);
 
-  const programarNota = ({ e, buffer }: (typeof pendientes)[number]) => {
+  const programarNota = ({ e: original, buffer }: (typeof pendientes)[number]) => {
+    const nivel = op.mezcla?.(original) ?? 1;
+    if (nivel <= 0) return;
+    const e = nivel === 1 ? original : { ...original, volumen: (original.volumen ?? 1) * nivel };
     const inicio = t0 + e.inicio;
     if (!buffer) {
       sonando.push(vozSintetizada(ctx, e, inicio, instrumento));

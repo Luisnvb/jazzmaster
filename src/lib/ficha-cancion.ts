@@ -6,7 +6,8 @@ import { eliminar } from './eliminados.ts';
 import { cancionACmb, claveCancion as clave, cmbACancion, nombreArchivo, type Cancion } from './cancion.ts';
 import { aplicarTexto, cambiarCelda, textoDeCelda, textoDeCmb } from './cifrado-texto.ts';
 import { analizarCelda, htmlCifrado, secuenciaAcorde, secuenciaCifrado, tiemposCifrado } from './cifrado-vista.ts';
-import { conectarAudio } from './cliente.ts';
+import { conEntrada, ESTILOS_BANDA, estiloDeCancion, secuenciaBanda, type EstiloBanda, type ModoBajo } from './banda.ts';
+import { conectarAudio, type Reproduccion } from './cliente.ts';
 import { favoritos } from './favoritos.ts';
 import { INSTRUMENTOS, SOSTENIDOS, type Instrumento } from './audio.ts';
 import {
@@ -20,6 +21,7 @@ import {
   raizWeb,
   TIPO_DE_GRUPO,
   gradoCmb,
+  tiemposPorCompas,
   type CeldaCmb,
   type Cmb,
 } from './cmb.ts';
@@ -98,6 +100,47 @@ export function iniciarFicha() {
   const guardarSonido = () => guardarJSON('repertorio:sonido', { instrumento: instrumento(), metronomo: casillaMetronomo.checked });
   selInstrumento.addEventListener('change', guardarSonido);
   casillaMetronomo.addEventListener('change', guardarSonido);
+
+  // Acompañamiento (lib/banda.ts): estilo, partes del grupo, swing y compás de entrada.
+  // «Solo acordes» es un rasgueo por acorde, sin grupo.
+  interface OpcionesGrupo {
+    estilo: string;
+    bajo: string;
+    swing: string;
+    acordes: boolean;
+    bateria: boolean;
+    entrada: boolean;
+    volumen: number;
+  }
+  const GRUPO: OpcionesGrupo = { estilo: 'solo', bajo: 'estilo', swing: 'auto', acordes: true, bateria: true, entrada: false, volumen: 1 };
+  const campoBanda = <T extends HTMLInputElement | HTMLSelectElement>(nombre: keyof OpcionesGrupo) =>
+    controlesAudio.querySelector<T>(`[data-banda="${nombre}"]`)!;
+  const partesBanda = $('[data-banda-partes]');
+  {
+    const guardado = leerJSON<Partial<OpcionesGrupo>>('repertorio:banda') ?? {};
+    for (const nombre of ['estilo', 'bajo', 'swing'] as const) {
+      const sel = campoBanda<HTMLSelectElement>(nombre);
+      sel.value = String(guardado[nombre] ?? GRUPO[nombre]);
+      // Un valor que ya no existe deja el desplegable en blanco.
+      if (!sel.value) sel.value = GRUPO[nombre];
+    }
+    for (const nombre of ['acordes', 'bateria', 'entrada'] as const) campoBanda<HTMLInputElement>(nombre).checked = guardado[nombre] ?? GRUPO[nombre];
+    campoBanda<HTMLInputElement>('volumen').value = String(Number(guardado.volumen) || GRUPO.volumen);
+  }
+  const grupo = (): OpcionesGrupo => ({
+    estilo: campoBanda('estilo').value,
+    bajo: campoBanda('bajo').value,
+    swing: campoBanda('swing').value,
+    acordes: campoBanda<HTMLInputElement>('acordes').checked,
+    bateria: campoBanda<HTMLInputElement>('bateria').checked,
+    entrada: campoBanda<HTMLInputElement>('entrada').checked,
+    volumen: Number(campoBanda('volumen').value),
+  });
+  function mostrarBanda() {
+    partesBanda.hidden = grupo().estilo === 'solo';
+    const propio = ESTILOS_BANDA.find((e) => e.id === estiloDeCancion(cancion.estilo))!.nombre;
+    controlesAudio.querySelector('[data-banda-auto]')!.textContent = `Según la canción (${propio.toLowerCase()})`;
+  }
 
   let tempoElegido: number | null = null;
   const favs = favoritos('repertorio');
@@ -214,6 +257,7 @@ export function iniciarFicha() {
   function pintarBarra() {
     controlesAudio.hidden = editando || !cmb()?.bars.length;
     mostrarTempo();
+    mostrarBanda();
     const local = !base;
     const modificada = base && JSON.stringify(cancion) !== JSON.stringify(base);
     barra.innerHTML = editando
@@ -986,31 +1030,101 @@ export function iniciarFicha() {
     }
   }
 
+  /** Lo que suena del cifrado, y por qué compás va. */
+  let activa: Reproduccion | null = null;
+  let compasSonando = 0;
+  let empezarEn = 0;
+  /** El patrón de bajo con el que se generó lo que suena. */
+  let bajoSonando = '';
+
+  /** El cifrado entero como reproducción: cada vuelta del bucle se prepara de nuevo, con otras variaciones. */
+  function reproduccionCifrado(): Reproduccion {
+    let marcado = -1;
+    const marcar = (tramo?: { compas: number; celda: number }) => {
+      zonaCifrado.querySelector('.celda.sonando-ahora')?.classList.remove('sonando-ahora');
+      if (tramo) zonaCifrado.querySelector(`.celda[data-compas="${tramo.compas}"][data-celda="${tramo.celda}"]`)?.classList.add('sonando-ahora');
+    };
+    const r: Reproduccion = {
+      eventos: [],
+      bucle: enBucle,
+      // Callar una parte o cambiar el volumen se oye enseguida, sin volver a empezar.
+      mezcla: (e) => {
+        const g = grupo();
+        // Los samples de guitarra suenan más flojos que los timbres sintetizados.
+        if (e.parte === 'acordes') return !g.acordes ? 0 : instrumento() === 'guitarra' ? 1.8 : 1;
+        if (e.parte === 'bajo') return g.bajo === 'no' ? 0 : g.volumen;
+        return e.parte === 'bateria' ? (g.bateria ? g.volumen : 0) : 1;
+      },
+      otraVuelta: () => preparar(0, false),
+      alTerminar: () => {
+        if (activa !== r) return;
+        activa = null;
+        marcar();
+      },
+    };
+    const preparar = (desde: number, conClics: boolean) => {
+      const c = cmb()!;
+      const bpm = tempoActual();
+      const g = grupo();
+      const op = { sostenido: SOSTENIDOS.includes(instrumento()), metronomo: casillaMetronomo.checked };
+      const tramosSolo = tiemposCifrado(c, bpm, desde);
+      let s =
+        g.estilo === 'solo'
+          ? { eventos: secuenciaCifrado(c, bpm, personales, desde, op), tramos: tramosSolo, duracion: tramosSolo.at(-1)?.fin ?? 0 }
+          : secuenciaBanda(c, bpm, personales, {
+              ...op,
+              estilo: g.estilo === 'auto' ? estiloDeCancion(cancion.estilo) : (g.estilo as EstiloBanda),
+              bajo: g.bajo === 'no' ? 'estilo' : (g.bajo as ModoBajo),
+              swing: g.swing === 'auto' ? undefined : Number(g.swing),
+              semilla: Math.floor(Math.random() * 1e9),
+              desde,
+            });
+      if (conClics) s = conEntrada(s, tiemposPorCompas(c)[desde], bpm);
+      bajoSonando = g.bajo === 'no' ? 'estilo' : g.bajo;
+      compasSonando = desde;
+      marcado = -1;
+      Object.assign(r, {
+        eventos: s.eventos,
+        duracion: s.duracion,
+        instrumento: instrumento(),
+        alProgresar: (t: number) => {
+          const k = s.tramos.findIndex((x) => t >= x.inicio && t < x.fin);
+          if (k === marcado) return;
+          marcado = k;
+          if (k >= 0) compasSonando = s.tramos[k].compas;
+          marcar(s.tramos[k]);
+        },
+      });
+    };
+    marcar(); // lo que dejara marcado una reproducción recién parada
+    preparar(empezarEn, empezarEn === 0 && grupo().entrada);
+    empezarEn = 0;
+    activa = r;
+    return r;
+  }
+
+  controlesAudio.addEventListener('input', (e) => {
+    const nombre = (e.target as HTMLElement).dataset.banda as keyof OpcionesGrupo | undefined;
+    if (!nombre) return;
+    guardarJSON('repertorio:banda', grupo());
+    mostrarBanda();
+    // Otro estilo, swing o bajo cambia las notas: se sigue tocando desde el compás que suena.
+    const otroBajo = nombre === 'bajo' && grupo().bajo !== 'no' && grupo().bajo !== bajoSonando;
+    if (!activa || !(nombre === 'estilo' || nombre === 'swing' || otroBajo)) return;
+    const boton = barra.querySelector<HTMLButtonElement>('[data-audio="cifrado"]');
+    if (!boton) return;
+    empezarEn = compasSonando;
+    boton.click(); // para
+    boton.click(); // y sigue
+  });
+
   conectarAudio((boton) => {
     const c = cmb()!;
     const forma = (pos: { compas: number; celda: number } | null) =>
       pos ? analizarCelda(c.bars[pos.compas].cells[pos.celda], c, personales).forma : null;
     if (boton.dataset.audio === 'acorde') return { eventos: secuenciaAcorde(forma(acordeMenu)), instrumento: instrumento() };
     if (boton.dataset.audio === 'celda') return { eventos: secuenciaAcorde(forma(seleccion)), instrumento: instrumento() };
-    const bpm = tempoActual();
-    // Marca el acorde que suena (sin desplazar la página).
-    const tramos = tiemposCifrado(c, bpm);
-    let marcado = -1;
-    const marcar = (k: number) => {
-      if (k === marcado) return;
-      marcado = k;
-      zonaCifrado.querySelector('.celda.sonando-ahora')?.classList.remove('sonando-ahora');
-      const tramo = tramos[k];
-      if (tramo) zonaCifrado.querySelector(`.celda[data-compas="${tramo.compas}"][data-celda="${tramo.celda}"]`)?.classList.add('sonando-ahora');
-    };
-    return {
-      eventos: secuenciaCifrado(c, bpm, personales, 0, { sostenido: SOSTENIDOS.includes(instrumento()), metronomo: casillaMetronomo.checked }),
-      instrumento: instrumento(),
-      bucle: enBucle,
-      duracion: tramos.at(-1)?.fin ?? 0,
-      alProgresar: (t) => marcar(tramos.findIndex((x) => t >= x.inicio && t < x.fin)),
-      alTerminar: () => marcar(-1),
-    };
+    return reproduccionCifrado();
   });
 
   // Si no hay nada que editar ni mostrar, se entra directamente a editar una canción recién creada.

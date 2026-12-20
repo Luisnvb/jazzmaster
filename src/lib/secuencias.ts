@@ -3,6 +3,9 @@
 import { ajustarARango, midi, semitonosGrado } from './teoria.ts';
 import type { Traste } from './voicings.ts';
 
+/** Sonidos de la batería (sintetizados en lib/audio.ts). */
+export type Percusion = 'ride' | 'charles' | 'bombo' | 'caja' | 'aro' | 'escobilla';
+
 export interface Evento {
   midi: number;
   /** Segundos desde el inicio. */
@@ -13,6 +16,10 @@ export interface Evento {
   clic?: 'fuerte' | 'debil';
   /** Volumen relativo (1 = normal), p. ej. para dejar un acompañamiento por debajo de la melodía. */
   volumen?: number;
+  /** Golpe de batería en vez de nota. */
+  percusion?: Percusion;
+  /** Papel en un grupo. El bajo suena con su propio timbre, sea cual sea el instrumento elegido. */
+  parte?: 'acordes' | 'bajo' | 'bateria';
 }
 
 /**

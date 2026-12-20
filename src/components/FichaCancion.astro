@@ -6,6 +6,7 @@ import type { Cancion } from '../lib/cancion.ts';
 import { ruta } from '../lib/rutas.ts';
 import { porOrden } from '../lib/orden.ts';
 import { INSTRUMENTOS } from '../lib/audio.ts';
+import { ESTILOS_BANDA } from '../lib/banda.ts';
 
 interface Props {
   /** Canción del repositorio; null en la página de canciones creadas en el navegador. */
@@ -54,10 +55,44 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
   </div>
   <button type="button" class="boton" data-tempo-original hidden title="Volver al tempo de la ficha">↺ Original</button>
   <label class="casilla"><input type="checkbox" data-metronomo /> Metrónomo</label>
+  <label class="casilla" title="Un compás de clics antes de empezar"><input type="checkbox" data-banda="entrada" /> Compás de entrada</label>
   <button type="button" class="boton" data-bucle aria-pressed="false" title="Al acabar, vuelve a empezar">⟲ Bucle</button>
   <label class="control">Sonido
     <select data-instrumento>{INSTRUMENTOS.map((i) => <option value={i.id}>{i.nombre}</option>)}</select>
   </label>
+  <div class="banda" role="group" aria-label="Acompañamiento">
+    <label class="control">Acompañamiento
+      <select data-banda="estilo">
+        <option value="solo">Solo acordes</option>
+        <option value="auto" data-banda-auto>Según la canción</option>
+        {ESTILOS_BANDA.map((e) => <option value={e.id}>{e.nombre}</option>)}
+      </select>
+    </label>
+    <div class="banda-partes" data-banda-partes hidden>
+      <label class="casilla" title="Quítalos para acompañar tú"><input type="checkbox" data-banda="acordes" /> Acordes</label>
+      <label class="control">Bajo
+        <select data-banda="bajo">
+          <option value="no">Sin bajo</option>
+          <option value="estilo">Según el estilo</option>
+          <option value="dos">A dos (blancas)</option>
+          <option value="walking">Walking (negras)</option>
+        </select>
+      </label>
+      <label class="casilla"><input type="checkbox" data-banda="bateria" /> Batería</label>
+      <label class="control">Swing
+        <select data-banda="swing">
+          <option value="auto">Automático</option>
+          <option value="0.5">Corcheas rectas</option>
+          <option value="0.58">Ligero</option>
+          <option value="0.667">Tresillo</option>
+          <option value="0.72">Marcado</option>
+        </select>
+      </label>
+      <label class="control volumen-banda">Volumen de la base
+        <input type="range" min="0.2" max="1.6" step="0.1" data-banda="volumen" />
+      </label>
+    </div>
+  </div>
 </div>
 <div class="aviso suave" data-aviso hidden></div>
 <form class="meta" data-meta hidden onsubmit="return false"></form>
@@ -252,6 +287,31 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
   }
   .controles-audio .control:has(input[type='range']) label {
     margin-right: 0.25rem;
+  }
+  .banda,
+  .banda-partes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.25rem;
+  }
+  .banda {
+    flex: 1 1 100%;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--borde);
+  }
+  .banda-partes[hidden] {
+    display: none;
+  }
+  .controles-audio .volumen-banda input[type='range'] {
+    width: 7rem;
+  }
+  .banda,
+  .banda-partes,
+  .banda .control,
+  .banda select {
+    min-width: 0;
+    max-width: 100%;
   }
   .paso-tempo {
     flex: 0 0 auto;

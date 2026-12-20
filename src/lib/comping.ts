@@ -41,7 +41,7 @@ const GRUPO_REGISTRO: Record<Exclude<Registro, 'alternar'>, IdGrupo> = { grave: 
 const ORDEN_ALTERNAR: Exclude<Registro, 'alternar'>[] = ['medio', 'agudo', 'medio', 'grave'];
 
 /** Generador con semilla (mulberry32). */
-function aleatorio(semilla: number): () => number {
+export function aleatorio(semilla: number): () => number {
   let a = semilla >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

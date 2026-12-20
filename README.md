@@ -57,6 +57,12 @@ y escríbelo en el panel (Intro pasa al siguiente); ahí se eligen también la n
 forma (◀▶, empezando por tus voicings de la sección Acordes), o los trastes a mano. Las secciones,
 repeticiones, finales, cambios de compás y saltos de línea están en «Añadir, quitar y marcas del compás».
 
+### Tocar con grupo
+
+En cada canción, **Acompañamiento** añade bajo y batería a los acordes: swing, balada, bossa, corcheas
+rectas o pop-rock, o el estilo de la propia canción. Se puede quitar cada parte (por ejemplo los
+acordes, para acompañar tú), elegir el bajo (a dos o walking) y el swing, y pedir un compás de entrada.
+
 ## Publicar en GitHub Pages
 
 Cada push a `main` ejecuta `.github/workflows/desplegar.yml`: pasa los tests y la comprobación

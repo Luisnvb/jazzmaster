@@ -171,6 +171,8 @@ export interface Reproduccion {
    * empiece): puede cambiar eventos, duración o alProgresar para la vuelta siguiente.
    */
   otraVuelta?: () => void;
+  /** Volumen de cada evento según suena (ver OpcionesTocar.mezcla en audio.ts). */
+  mezcla?: (e: Evento) => number;
 }
 
 /**
@@ -186,6 +188,8 @@ export interface Reproduccion {
  */
 export function conectarAudio(construir: (boton: HTMLButtonElement) => Evento[] | Reproduccion) {
   let activo: HTMLButtonElement | null = null;
+  /** Cambia con cada pulsación: si se para y se vuelve a tocar enseguida, la anterior ya no manda. */
+  let pulsacion = 0;
   /** Contenido original de los botones que muestran «Detener» mientras suenan. */
   const originales = new WeakMap<HTMLButtonElement, { html: string; detener: string }>();
 
@@ -217,12 +221,14 @@ export function conectarAudio(construir: (boton: HTMLButtonElement) => Evento[] 
 
   document.addEventListener('click', async (evento) => {
     if ((evento.target as Element).closest('button[data-detener]')) {
+      pulsacion++;
       detener();
       marcar(null);
       return;
     }
     const boton = (evento.target as Element).closest<HTMLButtonElement>('button[data-audio]');
     if (!boton) return;
+    const esta = ++pulsacion;
     if (boton === activo) {
       detener();
       marcar(null);
@@ -241,13 +247,14 @@ export function conectarAudio(construir: (boton: HTMLButtonElement) => Evento[] 
         await tocar(r.eventos, r.alProgresar, r.instrumento, {
           duracion: enBucle() ? r.duracion : undefined,
           encadenar: vuelta++ > 0,
+          mezcla: r.mezcla,
         });
-      } while (activo === boton && enBucle());
+      } while (pulsacion === esta && enBucle());
     } catch (error) {
       console.error(error);
     }
     reproduccion?.alTerminar?.();
-    if (activo === boton) marcar(null);
+    if (pulsacion === esta) marcar(null);
   });
 
   document.addEventListener('keydown', (evento) => {
