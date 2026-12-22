@@ -81,7 +81,13 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
           <option value="walking">Walking (negras)</option>
         </select>
       </label>
+      <label class="control volumen-banda">Volumen del bajo
+        <input type="range" min="0.2" max="1.6" step="0.1" data-banda="volumenBajo" />
+      </label>
       <label class="casilla"><input type="checkbox" data-banda="bateria" /> Batería</label>
+      <label class="control volumen-banda">Volumen de la batería
+        <input type="range" min="0.2" max="1.6" step="0.1" data-banda="volumenBateria" />
+      </label>
       <label class="control">Swing
         <select data-banda="swing">
           <option value="auto">Automático</option>
@@ -90,9 +96,6 @@ const datos = JSON.stringify({ cancion, grupos, voicings }).replace(/</g, '\\u00
           <option value="0.667">Tresillo</option>
           <option value="0.72">Marcado</option>
         </select>
-      </label>
-      <label class="control volumen-banda">Volumen de bajo y batería
-        <input type="range" min="0.2" max="1.6" step="0.1" data-banda="volumen" />
       </label>
     </div>
   </div>

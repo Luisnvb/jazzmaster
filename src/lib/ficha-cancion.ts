@@ -110,15 +110,19 @@ export function iniciarFicha() {
     acordes: boolean;
     bateria: boolean;
     entrada: boolean;
-    volumen: number;
     volumenAcordes: number;
+    volumenBajo: number;
+    volumenBateria: number;
   }
-  const GRUPO: OpcionesGrupo = { estilo: 'solo', bajo: 'estilo', swing: 'auto', acordes: true, bateria: true, entrada: false, volumen: 1, volumenAcordes: 1 };
+  const GRUPO: OpcionesGrupo = { estilo: 'solo', bajo: 'estilo', swing: 'auto', acordes: true, bateria: true, entrada: false, volumenAcordes: 1, volumenBajo: 1, volumenBateria: 1 };
   const campoBanda = <T extends HTMLInputElement | HTMLSelectElement>(nombre: keyof OpcionesGrupo) =>
     controlesAudio.querySelector<T>(`[data-banda="${nombre}"]`)!;
   const partesBanda = $('[data-banda-partes]');
   {
-    const guardado = leerJSON<Partial<OpcionesGrupo>>('repertorio:banda') ?? {};
+    const guardado = leerJSON<Partial<OpcionesGrupo> & { volumen?: number }>('repertorio:banda') ?? {};
+    // Antes el bajo y la batería compartían un solo `volumen`.
+    guardado.volumenBajo ??= guardado.volumen;
+    guardado.volumenBateria ??= guardado.volumen;
     for (const nombre of ['estilo', 'bajo', 'swing'] as const) {
       const sel = campoBanda<HTMLSelectElement>(nombre);
       sel.value = String(guardado[nombre] ?? GRUPO[nombre]);
@@ -126,7 +130,7 @@ export function iniciarFicha() {
       if (!sel.value) sel.value = GRUPO[nombre];
     }
     for (const nombre of ['acordes', 'bateria', 'entrada'] as const) campoBanda<HTMLInputElement>(nombre).checked = guardado[nombre] ?? GRUPO[nombre];
-    for (const nombre of ['volumen', 'volumenAcordes'] as const) campoBanda<HTMLInputElement>(nombre).value = String(Number(guardado[nombre]) || GRUPO[nombre]);
+    for (const nombre of ['volumenAcordes', 'volumenBajo', 'volumenBateria'] as const) campoBanda<HTMLInputElement>(nombre).value = String(Number(guardado[nombre]) || GRUPO[nombre]);
   }
   const grupo = (): OpcionesGrupo => ({
     estilo: campoBanda('estilo').value,
@@ -135,8 +139,9 @@ export function iniciarFicha() {
     acordes: campoBanda<HTMLInputElement>('acordes').checked,
     bateria: campoBanda<HTMLInputElement>('bateria').checked,
     entrada: campoBanda<HTMLInputElement>('entrada').checked,
-    volumen: Number(campoBanda('volumen').value),
     volumenAcordes: Number(campoBanda('volumenAcordes').value),
+    volumenBajo: Number(campoBanda('volumenBajo').value),
+    volumenBateria: Number(campoBanda('volumenBateria').value),
   });
   function mostrarBanda() {
     partesBanda.hidden = grupo().estilo === 'solo';
@@ -1055,8 +1060,8 @@ export function iniciarFicha() {
         // Con grupo, los acordes van por debajo para dejar sitio al bajo y la batería
         // (los samples de guitarra suenan algo más flojos que los timbres sintetizados).
         if (e.parte === 'acordes') return g.acordes ? g.volumenAcordes * (instrumento() === 'guitarra' ? 0.8 : 0.45) : 0;
-        if (e.parte === 'bajo') return g.bajo === 'no' ? 0 : g.volumen;
-        return e.parte === 'bateria' ? (g.bateria ? g.volumen : 0) : 1;
+        if (e.parte === 'bajo') return g.bajo === 'no' ? 0 : g.volumenBajo;
+        return e.parte === 'bateria' ? (g.bateria ? g.volumenBateria : 0) : 1;
       },
       otraVuelta: () => preparar(0, false),
       alTerminar: () => {
